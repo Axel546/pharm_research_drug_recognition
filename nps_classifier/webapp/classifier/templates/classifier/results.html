@@ -7,6 +7,11 @@
 
 <div class="query">{{ smiles }}</div>
 
+<div class="query-mol">
+    <img src="{% url 'classifier:molecule_svg' %}?smiles={{ smiles|urlencode }}"
+         alt="Query molecule" class="mol-img">
+</div>
+
 {% if not has_results %}
 <p class="no-results">
     Could not parse the input as a valid chemical structure (SMILES).
@@ -14,8 +19,11 @@
 </p>
 {% endif %}
 
-{% for r in results %}
+{% for r, confidence, atoms_str in result_rows %}
 <div class="result-card">
+    <img src="{% url 'classifier:molecule_svg' %}?smiles={{ smiles|urlencode }}&amp;atoms={{ atoms_str }}"
+         alt="{{ r.class_name }} match" class="mol-img">
+
     <h2>{{ r.class_name }}</h2>
 
     {% if r.excluded %}
@@ -25,6 +33,12 @@
     {% else %}
         <span class="badge badge-no-match">No match</span>
     {% endif %}
+
+    <span class="badge badge-confidence">{{ confidence }}</span>
+
+    <div class="detail">
+        <strong>Similarity score:</strong> {{ r.similarity_score|floatformat:2 }}
+    </div>
 
     {% if r.matched_patterns %}
     <div class="detail">

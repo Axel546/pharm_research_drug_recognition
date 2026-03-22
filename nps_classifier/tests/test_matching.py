@@ -110,7 +110,8 @@ class TestMatchResultStructure:
         assert all(isinstance(p, str) for p in r.matched_patterns)
         assert isinstance(r.highlighted_atoms, list)
         assert all(isinstance(a, int) for a in r.highlighted_atoms)
-        assert r.similarity_score == pytest.approx(0.0)
+        assert isinstance(r.similarity_score, float)
+        assert r.similarity_score > 0.0
 
     def test_unmatched_result_fields(self):
         """For an unmatched molecule, matched_patterns and

@@ -11,6 +11,7 @@ from __future__ import annotations
 from rdkit import Chem
 
 from engine.models import MatchResult
+from engine.scoring import enrich_results
 from engine.smarts import registry
 
 
@@ -93,8 +94,9 @@ def check_molecule(mol: Chem.Mol) -> list[MatchResult]:
     ``excluded=True`` and the statutory reason — this distinction
     matters for legal/forensic reporting.
 
-    Similarity scoring is deferred to :mod:`engine.scoring` and will be
-    populated later; ``similarity_score`` defaults to ``0.0`` here.
+    After building the results, similarity scores are computed via
+    :func:`engine.scoring.enrich_results` using Morgan-fingerprint
+    Tanimoto similarity against known reference molecules.
     """
     results: list[MatchResult] = []
 
@@ -130,7 +132,7 @@ def check_molecule(mol: Chem.Mol) -> list[MatchResult]:
                 matched_patterns=[],
             ))
 
-    return results
+    return enrich_results(results, mol)
 
 
 def check_smiles(smiles: str) -> list[MatchResult]:

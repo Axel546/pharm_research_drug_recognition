@@ -1,6 +1,12 @@
+from django.http import HttpResponse
 from django.shortcuts import render
 
+from rdkit import Chem
+from rdkit.Chem import rdDepictor
+from rdkit.Chem.Draw import rdMolDraw2D
+
 from engine.matching import check_smiles
+from engine.scoring import classify_confidence
 
 from .forms import SmilesForm
 
@@ -25,8 +31,59 @@ def classify(request):
     smiles = form.cleaned_data["smiles"]
     results = check_smiles(smiles)
 
+    result_rows = [
+        (
+            r,
+            classify_confidence(r.matched, r.excluded, r.similarity_score),
+            ",".join(str(a) for a in r.highlighted_atoms),
+        )
+        for r in results
+    ]
+
     return render(request, "classifier/results.html", {
         "smiles": smiles,
-        "results": results,
+        "result_rows": result_rows,
         "has_results": len(results) > 0,
     })
+
+
+_INVALID_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300">'
+    '<rect width="400" height="300" fill="#f0f0f0"/>'
+    '<text x="200" y="155" text-anchor="middle" '
+    'font-family="sans-serif" font-size="16" fill="#888">'
+    'Invalid SMILES</text></svg>'
+)
+
+
+def molecule_svg(request):
+    """Return a 2D SVG depiction of a molecule, optionally highlighting atoms."""
+    smiles = request.GET.get("smiles", "")
+    atoms_str = request.GET.get("atoms", "")
+
+    mol = Chem.MolFromSmiles(smiles) if smiles else None
+    if mol is None or mol.GetNumAtoms() == 0:
+        return HttpResponse(_INVALID_SVG, content_type="image/svg+xml")
+
+    rdDepictor.Compute2DCoords(mol)
+
+    highlight_atoms = [
+        int(x) for x in atoms_str.split(",") if x.strip().isdigit()
+    ]
+
+    drawer = rdMolDraw2D.MolDraw2DSVG(400, 300)
+
+    if highlight_atoms:
+        colors = {a: (1.0, 0.85, 0.55) for a in highlight_atoms}
+        drawer.DrawMolecule(
+            mol,
+            highlightAtoms=highlight_atoms,
+            highlightAtomColors=colors,
+        )
+    else:
+        drawer.DrawMolecule(mol)
+
+    drawer.FinishDrawing()
+    svg = drawer.GetDrawingText()
+
+    return HttpResponse(svg, content_type="image/svg+xml")
