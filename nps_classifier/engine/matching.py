@@ -140,6 +140,6 @@ def check_smiles(smiles: str) -> list[MatchResult]:
     list if the SMILES cannot be parsed by RDKit.
     """
     mol = Chem.MolFromSmiles(smiles)
-    if mol is None:
+    if mol is None or mol.GetNumAtoms() == 0:
         return []
     return check_molecule(mol)

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}NPS Classifier{% endblock %}</title>
+    <style>
+        :root {
+            --bg: #fafafa;
+            --fg: #1a1a1a;
+            --muted: #666;
+            --border: #ddd;
+            --green: #16a34a;
+            --red: #dc2626;
+            --amber: #d97706;
+            --green-bg: #f0fdf4;
+            --red-bg: #fef2f2;
+            --amber-bg: #fffbeb;
+            --radius: 6px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                         Helvetica, Arial, sans-serif;
+            color: var(--fg);
+            background: var(--bg);
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 680px;
+            margin: 0 auto;
+            padding: 3rem 1.5rem;
+        }
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+        .subtitle {
+            color: var(--muted);
+            font-size: 0.95rem;
+            margin-bottom: 2rem;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 0.35rem;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 0.6rem 0.75rem;
+            font-size: 1rem;
+            font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: #fff;
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        button, .btn {
+            display: inline-block;
+            padding: 0.55rem 1.25rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #fff;
+            background: #1a1a1a;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            text-decoration: none;
+            margin-top: 1rem;
+        }
+        button:hover, .btn:hover { background: #333; }
+        .examples {
+            margin-top: 1rem;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+        .examples a {
+            font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+            color: #2563eb;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .examples a:hover { text-decoration: underline; }
+        .result-card {
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            background: #fff;
+        }
+        .result-card h2 {
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+            text-transform: capitalize;
+        }
+        .badge {
+            display: inline-block;
+            padding: 0.15rem 0.6rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border-radius: 999px;
+        }
+        .badge-match    { background: var(--green-bg); color: var(--green); }
+        .badge-no-match { background: var(--red-bg);   color: var(--red);   }
+        .badge-excluded { background: var(--amber-bg); color: var(--amber); }
+        .detail {
+            margin-top: 0.75rem;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+        .detail strong { color: var(--fg); }
+        .query {
+            font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+            font-size: 0.95rem;
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.5rem 0.75rem;
+            margin-bottom: 1.5rem;
+            word-break: break-all;
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            color: #2563eb;
+            text-decoration: none;
+        }
+        .back-link:hover { text-decoration: underline; }
+        .errorlist {
+            list-style: none;
+            color: var(--red);
+            font-size: 0.85rem;
+            margin-top: 0.25rem;
+        }
+        .no-results {
+            color: var(--red);
+            font-size: 0.95rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+</body>
+</html>

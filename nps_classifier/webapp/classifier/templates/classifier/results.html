@@ -1,0 +1,46 @@
+{% extends "classifier/base.html" %}
+
+{% block title %}Results — NPS Classifier{% endblock %}
+
+{% block content %}
+<h1>Classification Results</h1>
+
+<div class="query">{{ smiles }}</div>
+
+{% if not has_results %}
+<p class="no-results">
+    Could not parse the input as a valid chemical structure (SMILES).
+    Please check the notation and try again.
+</p>
+{% endif %}
+
+{% for r in results %}
+<div class="result-card">
+    <h2>{{ r.class_name }}</h2>
+
+    {% if r.excluded %}
+        <span class="badge badge-excluded">Excluded</span>
+    {% elif r.matched %}
+        <span class="badge badge-match">Match</span>
+    {% else %}
+        <span class="badge badge-no-match">No match</span>
+    {% endif %}
+
+    {% if r.matched_patterns %}
+    <div class="detail">
+        <strong>Matched patterns:</strong>
+        {{ r.matched_patterns|join:", " }}
+    </div>
+    {% endif %}
+
+    {% if r.excluded and r.exclusion_reason %}
+    <div class="detail">
+        <strong>Exclusion reason:</strong>
+        {{ r.exclusion_reason }}
+    </div>
+    {% endif %}
+</div>
+{% endfor %}
+
+<a href="{% url 'classifier:index' %}" class="back-link">← Test another molecule</a>
+{% endblock %}
