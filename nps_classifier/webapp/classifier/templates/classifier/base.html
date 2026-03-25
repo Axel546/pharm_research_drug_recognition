@@ -221,6 +221,22 @@
         }
         .qual-yes { color: var(--green); }
         .qual-no  { color: var(--amber); }
+        .tab-bar { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+        .tab-btn {
+            padding: 0.4rem 1rem; border-radius: var(--radius);
+            border: 1px solid var(--border); background: white;
+            color: var(--fg); cursor: pointer; font-size: 0.9rem; font-weight: 500;
+        }
+        .tab-btn.tab-active { background: var(--blue); color: white; border-color: var(--blue); }
+        .btn-secondary {
+            background: white; color: var(--blue);
+            border: 1.5px solid var(--blue); padding: 0.5rem 1.2rem;
+            border-radius: var(--radius); font-size: 0.9rem;
+            font-weight: 600; cursor: pointer; margin-top: 0.75rem;
+        }
+        .btn-secondary:hover { background: #eff6ff; }
+        .transfer-note { font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; }
+        .transfer-confirm { font-size: 0.85rem; color: var(--green); margin-top: 0.5rem; display: none; }
     </style>
 </head>
 <body>

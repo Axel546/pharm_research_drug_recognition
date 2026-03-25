@@ -1,4 +1,5 @@
 {% extends "classifier/base.html" %}
+{% load static %}
 
 {% block title %}NPS Classifier — Digitally Defining Illegality{% endblock %}
 
@@ -15,21 +16,42 @@
     (cathinones, tryptamines, fentanyl derivatives) are in development.
 </div>
 
+<div class="tab-bar">
+    <button type="button" class="tab-btn tab-active" id="btn-smiles"
+            onclick="showTab('smiles')">Enter SMILES</button>
+    <button type="button" class="tab-btn" id="btn-draw"
+            onclick="showTab('draw')">Draw Structure</button>
+</div>
+
 <form method="post" action="{% url 'classifier:classify' %}">
     {% csrf_token %}
-    <label for="id_smiles">{{ form.smiles.label }}</label>
-    {{ form.smiles }}
-    {{ form.smiles.errors }}
+
+    <div id="tab-smiles">
+        <label for="id_smiles">{{ form.smiles.label }}</label>
+        {{ form.smiles }}
+        {{ form.smiles.errors }}
+
+        <div class="examples">
+            Try an example:
+            <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="CNC(C)Cc1ccc2OCOc2c1">MDMA</a> ·
+            <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="NCCc1cc(Br)c(OC)cc1OC">2C-B</a> ·
+            <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="COc1cc(CCN)cc(OC)c1OC">Mescaline</a> ·
+            <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="Cn1c(=O)c2c(ncn2C)n(C)c1=O">Caffeine</a>
+        </div>
+
+        <div id="transfer-confirm" class="transfer-confirm">
+            Structure transferred — click Classify to proceed
+        </div>
+    </div>
+
+    <div id="tab-draw" style="display:none">
+        <div id="jsme_container" style="width:100%;height:320px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;"></div>
+        <button type="button" class="btn-secondary" onclick="transferStructure()">Use this structure</button>
+        <p class="transfer-note">Draw your molecule, then click "Use this structure" to transfer it to the classifier</p>
+    </div>
+
     <button type="submit">Classify</button>
 </form>
-
-<div class="examples">
-    Try an example:
-    <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="CNC(C)Cc1ccc2OCOc2c1">MDMA</a> ·
-    <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="NCCc1cc(Br)c(OC)cc1OC">2C-B</a> ·
-    <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="COc1cc(CCN)cc(OC)c1OC">Mescaline</a> ·
-    <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="Cn1c(=O)c2c(ncn2C)n(C)c1=O">Caffeine</a>
-</div>
 
 <div class="about-section">
     <p>
@@ -56,4 +78,48 @@
         and qualified legal counsel for authoritative determinations.
     </p>
 </div>
+
+<script src="{% static 'jsme/jsme.nocache.js' %}"></script>
+<script>
+var jsmeApplet = null;
+var jsmeReady = false;
+var jsmeInitialised = false;
+
+function jsmeOnLoad() {
+    jsmeReady = true;
+    if (document.getElementById('tab-draw').style.display !== 'none') {
+        initJSME();
+    }
+}
+
+function initJSME() {
+    if (jsmeInitialised || !jsmeReady) return;
+    jsmeApplet = new JSApplet.JSME("jsme_container", "100%", "320px", {
+        "options": "query,oldlook,rButton"
+    });
+    jsmeInitialised = true;
+}
+
+function showTab(tab) {
+    document.getElementById('tab-smiles').style.display = tab === 'smiles' ? '' : 'none';
+    document.getElementById('tab-draw').style.display   = tab === 'draw'   ? '' : 'none';
+    document.getElementById('btn-smiles').classList.toggle('tab-active', tab === 'smiles');
+    document.getElementById('btn-draw').classList.toggle('tab-active', tab === 'draw');
+
+    if (tab === 'draw' && !jsmeInitialised) {
+        initJSME();
+    }
+}
+
+function transferStructure() {
+    if (!jsmeApplet) return;
+    var smi = jsmeApplet.smiles();
+    if (!smi || smi.trim() === '') return;
+    document.getElementById('id_smiles').value = smi;
+    showTab('smiles');
+    var msg = document.getElementById('transfer-confirm');
+    msg.style.display = 'block';
+    setTimeout(function() { msg.style.display = 'none'; }, 5000);
+}
+</script>
 {% endblock %}
