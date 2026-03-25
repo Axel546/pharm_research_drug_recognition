@@ -1,3 +1,5 @@
 rdkit
 pytest
 django
+gunicorn
+whitenoise
