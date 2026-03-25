@@ -8,6 +8,7 @@
 <div class="query">{{ smiles }}</div>
 
 <div class="query-mol">
+    <p class="query-mol-label">Query molecule</p>
     <img src="{% url 'classifier:molecule_svg' %}?smiles={{ smiles|urlencode }}"
          alt="Query molecule" class="mol-img">
 </div>
@@ -24,67 +25,69 @@
     <img src="{% url 'classifier:molecule_svg' %}?smiles={{ smiles|urlencode }}&amp;atoms={{ atoms_str }}"
          alt="{{ r.class_name }} match" class="mol-img">
 
-    <h2>{{ r.class_name }}</h2>
+    <div class="card-body">
+        <h2>{{ r.class_name }}</h2>
 
-    {% if r.excluded %}
-        <span class="badge badge-excluded">Excluded</span>
-    {% elif r.matched %}
-        <span class="badge badge-match">Match</span>
-    {% else %}
-        <span class="badge badge-no-match">No match</span>
-    {% endif %}
+        {% if r.excluded %}
+            <span class="badge badge-excluded">Excluded</span>
+        {% elif r.matched %}
+            <span class="badge badge-match">Match</span>
+        {% else %}
+            <span class="badge badge-no-match">No match</span>
+        {% endif %}
 
-    <span class="badge badge-confidence">{{ confidence }}</span>
+        <span class="badge badge-confidence">{{ confidence }}</span>
 
-    <div class="detail">
-        <strong>Similarity score:</strong> {{ r.similarity_score|floatformat:2 }}
+        <div class="detail">
+            <strong>Similarity score:</strong> {{ r.similarity_score|floatformat:2 }}
+        </div>
+
+        {% if r.matched_patterns %}
+        <div class="detail">
+            <strong>Matched patterns:</strong>
+            {{ r.matched_patterns|join:", " }}
+        </div>
+        {% endif %}
+
+        {% if r.excluded and r.exclusion_reason %}
+        <div class="detail">
+            <strong>Exclusion reason:</strong>
+            {{ r.exclusion_reason }}
+        </div>
+        {% endif %}
+
+        {% if r.ring_substituents %}
+        <div class="detail">
+            <strong>Ring substituents:</strong>
+            <table class="sub-table">
+                <thead>
+                    <tr>
+                        <th>Position</th>
+                        <th>Substituent</th>
+                        <th>Type</th>
+                        <th>Qualifying</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for sub in r.ring_substituents %}
+                    <tr>
+                        <td>{{ sub.position }}</td>
+                        <td>{{ sub.detail }}</td>
+                        <td>{{ sub.type }}</td>
+                        <td>
+                            {% if sub.qualifying %}
+                            <span class="qual-yes">Yes (qualifying under Act)</span>
+                            {% else %}
+                            <span class="qual-no">Not specified in Act's generic clause</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
     </div>
-
-    {% if r.matched_patterns %}
-    <div class="detail">
-        <strong>Matched patterns:</strong>
-        {{ r.matched_patterns|join:", " }}
-    </div>
-    {% endif %}
-
-    {% if r.excluded and r.exclusion_reason %}
-    <div class="detail">
-        <strong>Exclusion reason:</strong>
-        {{ r.exclusion_reason }}
-    </div>
-    {% endif %}
-
-    {% if r.ring_substituents %}
-    <div class="detail">
-        <strong>Ring substituents:</strong>
-        <table class="sub-table">
-            <thead>
-                <tr>
-                    <th>Position</th>
-                    <th>Substituent</th>
-                    <th>Type</th>
-                    <th>Qualifying</th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for sub in r.ring_substituents %}
-                <tr>
-                    <td>{{ sub.position }}</td>
-                    <td>{{ sub.detail }}</td>
-                    <td>{{ sub.type }}</td>
-                    <td>
-                        {% if sub.qualifying %}
-                        <span class="qual-yes">Yes (qualifying under Act)</span>
-                        {% else %}
-                        <span class="qual-no">Not specified in Act's generic clause</span>
-                        {% endif %}
-                    </td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% endif %}
 </div>
 {% endfor %}
 

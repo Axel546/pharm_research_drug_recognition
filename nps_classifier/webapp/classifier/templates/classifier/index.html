@@ -5,9 +5,15 @@
 {% block content %}
 <h1>Digitally Defining Illegality</h1>
 <p class="subtitle">
-    Check whether a chemical structure falls within a controlled drug class
-    under Ireland's Misuse of Drugs Act 1977.
+    A computational tool for structural screening under Ireland's
+    Misuse of Drugs Act 1977
 </p>
+
+<div class="prototype-banner">
+    <strong>Research Prototype — Phase 1</strong><br>
+    Currently covers the phenethylamine drug class. Additional classes
+    (cathinones, tryptamines, fentanyl derivatives) are in development.
+</div>
 
 <form method="post" action="{% url 'classifier:classify' %}">
     {% csrf_token %}
@@ -23,5 +29,31 @@
     <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="NCCc1cc(Br)c(OC)cc1OC">2C-B</a> ·
     <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="COc1cc(CCN)cc(OC)c1OC">Mescaline</a> ·
     <a onclick="document.getElementById('id_smiles').value=this.dataset.smi" data-smi="Cn1c(=O)c2c(ncn2C)n(C)c1=O">Caffeine</a>
+</div>
+
+<div class="about-section">
+    <p>
+        <strong>Methodology:</strong>
+        Molecules are classified using SMARTS-based substructure matching
+        against the generic structural definitions in the Act's Schedule,
+        combined with Tanimoto similarity scoring against known reference
+        compounds using Morgan fingerprints.
+    </p>
+    <p>
+        <strong>Scope:</strong>
+        The phenethylamine generic clause controls substances structurally
+        derived from phenethylamine and its N-alkyl, alpha-methyl, and
+        alpha-ethyl variants by ring substitution with alkyl, alkoxy,
+        alkylenedioxy, or halide groups. Individual named substances
+        (e.g. amphetamine, methamphetamine) are controlled separately
+        and do not fall under the generic clause.
+    </p>
+    <p>
+        <strong>Disclaimer:</strong>
+        This tool is a research prototype intended for academic and
+        educational use only. Classification results do not constitute
+        legal advice. Refer to the Misuse of Drugs Act 1977 (as amended)
+        and qualified legal counsel for authoritative determinations.
+    </p>
 </div>
 {% endblock %}
