@@ -13,6 +13,7 @@ from rdkit import Chem
 from engine.models import MatchResult
 from engine.scoring import enrich_results
 from engine.smarts import registry
+from engine.substituents import analyze_ring_substituents
 
 
 # ---------------------------------------------------------------------------
@@ -132,7 +133,14 @@ def check_molecule(mol: Chem.Mol) -> list[MatchResult]:
                 matched_patterns=[],
             ))
 
-    return enrich_results(results, mol)
+    results = enrich_results(results, mol)
+
+    subs = analyze_ring_substituents(mol)
+    for r in results:
+        if r.matched and not r.excluded:
+            r.ring_substituents = subs
+
+    return results
 
 
 def check_smiles(smiles: str) -> list[MatchResult]:

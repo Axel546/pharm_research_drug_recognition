@@ -53,6 +53,38 @@
         {{ r.exclusion_reason }}
     </div>
     {% endif %}
+
+    {% if r.ring_substituents %}
+    <div class="detail">
+        <strong>Ring substituents:</strong>
+        <table class="sub-table">
+            <thead>
+                <tr>
+                    <th>Position</th>
+                    <th>Substituent</th>
+                    <th>Type</th>
+                    <th>Qualifying</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for sub in r.ring_substituents %}
+                <tr>
+                    <td>{{ sub.position }}</td>
+                    <td>{{ sub.detail }}</td>
+                    <td>{{ sub.type }}</td>
+                    <td>
+                        {% if sub.qualifying %}
+                        <span class="qual-yes">Yes (qualifying under Act)</span>
+                        {% else %}
+                        <span class="qual-no">Not specified in Act's generic clause</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
 </div>
 {% endfor %}
 

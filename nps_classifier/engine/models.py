@@ -20,3 +20,4 @@ class MatchResult:
     exclusion_reason: str = ""
     similarity_score: float = 0.0
     highlighted_atoms: list = field(default_factory=list)
+    ring_substituents: list = field(default_factory=list)
