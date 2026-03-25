@@ -180,11 +180,11 @@ PATTERNS: list[dict] = [
 # EXCLUSIONS
 # ---------------------------------------------------------------------------
 # The Act explicitly carves out methoxyphenamine from the generic
-# phenethylamine definition.  Methoxyphenamine (3-methoxyphenyl-
-# 2-methylaminopropane) is a sympathomimetic bronchodilator.  It
-# structurally matches the ring-substituted phenethylamine scaffold
-# (3-methoxy ring substitution, α-methyl, N-methyl) but is excluded
-# by name in the statute.
+# phenethylamine definition.  Methoxyphenamine (2-methoxyphenyl-
+# 1-methylaminopropane, PubChem CID 4117) is a sympathomimetic
+# bronchodilator.  It structurally matches the ring-substituted
+# phenethylamine scaffold (2-methoxy ring substitution, α-methyl,
+# N-methyl) but is excluded by name in the statute.
 #
 # In the classification pipeline, methoxyphenamine will MATCH the SMARTS
 # patterns above (because it IS a ring-substituted phenethylamine), so the
@@ -196,7 +196,7 @@ PATTERNS: list[dict] = [
 EXCLUSIONS: list[dict] = [
     {
         "name": "methoxyphenamine",
-        "smiles": "CNC(C)Cc1cccc(OC)c1",
+        "smiles": "CNC(C)Cc1ccccc1OC",
         "reason": (
             "Explicitly excluded from the phenethylamine generic "
             "definition under the Misuse of Drugs Act 1977"

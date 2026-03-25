@@ -182,20 +182,20 @@ def test_known_negatives(smiles):
 # ---------------------------------------------------------------------------
 # Exclusion test — methoxyphenamine
 # ---------------------------------------------------------------------------
-# Methoxyphenamine (3-methoxyphenyl-2-methylaminopropane) is structurally
-# a ring-substituted phenethylamine (3-methoxy, alpha-methyl, N-methyl) and
+# Methoxyphenamine (2-methoxyphenyl-1-methylaminopropane, PubChem CID 4117)
+# is structurally a ring-substituted phenethylamine (2-methoxy, alpha-methyl, N-methyl) and
 # therefore WILL match the SMARTS patterns.  The Act explicitly carves it
 # out: "any substance (not being methoxyphenamine) structurally derived
 # from…".  So the patterns match it, but the EXCLUSIONS list must catch it
 # so the classification pipeline can remove it.
 
-METHOXYPHENAMINE = "CNC(C)Cc1cccc(OC)c1"
+METHOXYPHENAMINE = "CNC(C)Cc1ccccc1OC"
 
 
 class TestExclusions:
     def test_methoxyphenamine_matches_smarts(self):
         """Methoxyphenamine should structurally match the SMARTS (it IS the
-        scaffold — 3-methoxy, alpha-methyl, N-methyl phenethylamine)."""
+        scaffold — 2-methoxy, alpha-methyl, N-methyl phenethylamine)."""
         assert matches_any_pattern(METHOXYPHENAMINE)
 
     def test_methoxyphenamine_is_excluded(self):

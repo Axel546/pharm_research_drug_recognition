@@ -76,7 +76,7 @@ class TestExclusionPipeline:
         phenethylamine but is carved out by name in the Act.  The
         pipeline should report matched=True, excluded=True, and provide
         a non-empty exclusion_reason."""
-        results = check_smiles("CNC(C)Cc1cccc(OC)c1")
+        results = check_smiles("CNC(C)Cc1ccccc1OC")
         r = _phen_result(results)
 
         assert r.matched is True
