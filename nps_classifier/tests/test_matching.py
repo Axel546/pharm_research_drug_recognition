@@ -171,17 +171,20 @@ class TestEdgeCasesPipeline:
         r = _phen_result(results)
         assert r.matched is False
 
-    def test_tyramine_matched_over_inclusion(self):
-        """Tyramine (4-hydroxyphenethylamine) matches because the para-OH
-        makes the ring carbon [cH0].  This is a known over-inclusion:
-        hydroxyl is not a qualifying substituent type under the Act, but
-        our [cH0] approach cannot distinguish substituent types.
+    def test_tyramine_rejected_by_validation(self):
+        """Tyramine (4-hydroxyphenethylamine) matches the SMARTS patterns
+        (para-OH makes the ring carbon [cH0]), but the post-match
+        validation layer now correctly rejects it: hydroxyl is not a
+        qualifying substituent type under the Act (must be alkyl, alkoxy,
+        alkylenedioxy, or halide).
 
-        The full pipeline should report matched=True, excluded=False."""
+        Previously this was a known over-inclusion; the validation layer
+        in engine.validation now enforces the substituent-type requirement."""
         results = check_smiles("NCCc1ccc(O)cc1")
         r = _phen_result(results)
-        assert r.matched is True
+        assert r.matched is False
         assert r.excluded is False
+        assert len(r.rejection_reasons) > 0
 
     def test_long_chain_still_matches(self):
         """A molecule with a long alkyl tail appended to the ring should

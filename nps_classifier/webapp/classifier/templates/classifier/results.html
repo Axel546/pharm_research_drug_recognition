@@ -56,6 +56,17 @@
         </div>
         {% endif %}
 
+        {% if r.rejection_reasons %}
+        <div class="detail">
+            <strong>Rejection reasons:</strong>
+            <ul style="margin:0.25em 0 0 1.2em;padding:0;">
+            {% for reason in r.rejection_reasons %}
+                <li>{{ reason }}</li>
+            {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
         {% if r.ring_substituents %}
         <div class="detail">
             <strong>Ring substituents:</strong>

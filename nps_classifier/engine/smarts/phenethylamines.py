@@ -114,6 +114,8 @@ PATTERNS: list[dict] = [
     #         c
     #
     #   Covers 2-substituted and 6-substituted phenethylamines.
+    #   Methoxyphenamine (2-methoxy, PubChem CID 4117) is caught here
+    #   but removed by the exclusion list.
     # ------------------------------------------------------------------
     {
         "name": "ring_sub_phenethylamine_ortho",
@@ -123,7 +125,8 @@ PATTERNS: list[dict] = [
             "(1 ring bond) to the ethylamine chain.  Covers all six "
             "statutory backbones (optional alpha-methyl/ethyl, optional "
             "N-alkyl).  Examples: 2C-B (2-bromo position), DOB (2-methoxy "
-            "position)."
+            "position).  Also matches methoxyphenamine (2-methoxy), which "
+            "is removed by the exclusion list."
         ),
         "legal_reference": _LEGAL_REF,
     },
@@ -135,10 +138,8 @@ PATTERNS: list[dict] = [
     #     c ── c ── c ── c
     #
     #   Covers 3-substituted and 5-substituted phenethylamines.
-    #   Matches mescaline (3,4,5-trimethoxy meta positions), MDMA
-    #   (3,4-methylenedioxy — the O-bearing carbon meta to the chain),
-    #   and methoxyphenamine (3-methoxy, caught here but removed by the
-    #   exclusion list).
+    #   Matches mescaline (3,4,5-trimethoxy meta positions) and MDMA
+    #   (3,4-methylenedioxy — the O-bearing carbon meta to the chain).
     # ------------------------------------------------------------------
     {
         "name": "ring_sub_phenethylamine_meta",

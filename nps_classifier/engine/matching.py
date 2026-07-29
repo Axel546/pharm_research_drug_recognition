@@ -14,6 +14,11 @@ from engine.models import MatchResult
 from engine.scoring import enrich_results
 from engine.smarts import registry
 from engine.substituents import analyze_ring_substituents
+from engine.validation import (
+    validate_qualifying_substituents,
+    validate_alpha_carbon,
+    validate_nitrogen,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +144,12 @@ def check_molecule(mol: Chem.Mol) -> list[MatchResult]:
     for r in results:
         if r.matched and not r.excluded:
             r.ring_substituents = subs
+
+    for r in results:
+        if r.matched and not r.excluded:
+            validate_qualifying_substituents(mol, r)
+            validate_alpha_carbon(mol, r)
+            validate_nitrogen(mol, r)
 
     return results
 
