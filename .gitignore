@@ -13,3 +13,4 @@ env/
 .mypy_cache/
 *.so
 .DS_Store
+*.docx
