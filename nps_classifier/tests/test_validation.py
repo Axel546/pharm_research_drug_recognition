@@ -1,10 +1,11 @@
 """
 tests.test_validation — tests for post-match legislative validation.
 
-Validates the three additional constraints added by engine.validation:
+Validates the four additional constraints added by engine.validation:
   Fix 1 — only qualifying ring substituents trigger the generic clause
   Fix 2 — alpha-carbon substituent limited to methyl or ethyl
   Fix 3 — nitrogen substituent must be pure alkyl
+  Fix 4 — no non-alkylenedioxy fused rings on the phenyl ring
 """
 
 import pytest
@@ -172,3 +173,55 @@ class TestRejectionReasons:
         r = _phen_result(results)
         assert r.matched is False
         assert any("itrogen" in reason for reason in r.rejection_reasons)
+
+    def test_fused_ring_reason_mentions_bivalent(self):
+        # 2C-G-4: tetralin + 2,5-dimethoxy
+        results = check_smiles("COc1cc(CCN)c(OC)c2c1CCCC2")
+        r = _phen_result(results)
+        assert r.matched is False
+        assert any("fused" in reason.lower() for reason in r.rejection_reasons)
+
+
+# ---------------------------------------------------------------------------
+# Fix 4 — No non-alkylenedioxy fused rings
+# ---------------------------------------------------------------------------
+
+class TestFusedRings:
+    """The Act requires *univalent* ring substitution.  Fused rings bond at
+    two ring positions (bivalent) and fall outside the generic clause,
+    except for alkylenedioxy bridges which the Act explicitly includes."""
+
+    @pytest.mark.parametrize("smiles,should_match", [
+        pytest.param(
+            "CNC(C)Cc1ccc2OCOc2c1", True,
+            id="MDMA — alkylenedioxy fused ring IS permitted",
+        ),
+        pytest.param(
+            "COc1cc(CCN)c(OC)c2c1CCC2", False,
+            id="2C-G-3 — indane (fused cyclopentane) not permitted",
+        ),
+        pytest.param(
+            "COc1cc(CCN)c(OC)c2c1CCCC2", False,
+            id="2C-G-4 — tetralin (fused cyclohexane) not permitted",
+        ),
+        pytest.param(
+            "CC(N)Cc1cc(OC)c2c(c1)OCC2", False,
+            id="F-2 — dihydrobenzofuran not permitted",
+        ),
+        pytest.param(
+            "CC(N)Cc1cc(OC)c2c(c1)OC(C)(C)C2", False,
+            id="F-22 — dimethyl-dihydrobenzofuran not permitted",
+        ),
+        pytest.param(
+            "COc1cc(CC(C)N)c(OC)c2c1CCC2", False,
+            id="G-3 — indane amphetamine not permitted",
+        ),
+        pytest.param(
+            "COc1cc(CC(C)N)c(OC)c2c1CCCC2", False,
+            id="G-4 — tetralin amphetamine not permitted",
+        ),
+    ])
+    def test_fused_rings(self, smiles, should_match):
+        results = check_smiles(smiles)
+        r = _phen_result(results)
+        assert r.matched is should_match

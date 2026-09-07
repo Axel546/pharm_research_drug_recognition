@@ -31,6 +31,16 @@ def classify(request):
     smiles = form.cleaned_data["smiles"]
     results = check_smiles(smiles)
 
+    # Deuterium advisory — [2H] or D in SMILES indicates deuterium
+    deuterium_warning = None
+    if "[2H]" in smiles or "[D]" in smiles:
+        deuterium_warning = (
+            "This compound contains deuterium. The structure may fall "
+            "within legislative control but confirm with the relevant "
+            "authority as to whether or not the presence of deuterium "
+            "beyond natural isotopic abundance excludes it from control."
+        )
+
     result_rows = [
         (
             r,
@@ -44,6 +54,7 @@ def classify(request):
         "smiles": smiles,
         "result_rows": result_rows,
         "has_results": len(results) > 0,
+        "deuterium_warning": deuterium_warning,
     })
 
 

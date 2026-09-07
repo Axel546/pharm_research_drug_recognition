@@ -22,9 +22,11 @@ from __future__ import annotations
 from rdkit import Chem
 
 from engine.models import MatchResult
+from engine.substituents import find_chain_attachment, _find_target_ring
 
 
 _CHAIN_QUERY = Chem.MolFromSmarts("[c][CH2][CX4][NX3]")
+_DIOXY_QUERY = Chem.MolFromSmarts("[c]1[c][OX2][CH2][OX2]1")
 
 
 # ---------------------------------------------------------------------------
@@ -199,5 +201,65 @@ def validate_nitrogen(
             "the Act requires N-alkyl (CnH2n+1), not N-benzyl, "
             "N-acyl, etc."
         )
+
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Fix 4 — No non-alkylenedioxy fused rings
+# ---------------------------------------------------------------------------
+
+def validate_no_fused_rings(
+    mol: Chem.Mol,
+    result: MatchResult,
+) -> MatchResult:
+    """Reject molecules whose phenyl ring is fused with a non-alkylenedioxy ring.
+
+    The Act controls phenethylamines "substituted in the ring" by one or
+    more *univalent* substituents.  A fused ring bonds at TWO positions
+    on the aromatic ring and is therefore bivalent — only the
+    alkylenedioxy bridge is explicitly included.  Fused carbocyclic rings
+    (indane, tetralin, norbornane), dihydrobenzofurans, and fused
+    aromatic rings (naphthalene) fall outside the generic clause.
+    """
+    chain_idx = find_chain_attachment(mol)
+    if chain_idx is None:
+        return result
+
+    target_ring = _find_target_ring(mol, chain_idx)
+    if target_ring is None:
+        return result
+
+    target_set = set(target_ring)
+
+    # Identify ring atoms covered by alkylenedioxy bridges
+    dioxy_atoms: set[int] = set()
+    if _DIOXY_QUERY is not None:
+        for match in mol.GetSubstructMatches(_DIOXY_QUERY):
+            c1, c2 = match[0], match[1]
+            if c1 in target_set and c2 in target_set:
+                dioxy_atoms.update((c1, c2))
+
+    # Check every other ring in the molecule for fusion with the target
+    ring_info = mol.GetRingInfo()
+    for other_ring in ring_info.AtomRings():
+        other_set = set(other_ring)
+        if other_set == target_set:
+            continue                       # same ring
+
+        shared = target_set & other_set
+        if len(shared) < 2:
+            continue                       # not fused (need ≥2 shared atoms)
+
+        if shared <= dioxy_atoms:
+            continue                       # this is the alkylenedioxy ring
+
+        result.matched = False
+        result.rejection_reasons.append(
+            "The aromatic ring is fused with a non-alkylenedioxy ring — "
+            "fused rings are bivalent and fall outside the Act's "
+            "requirement for univalent ring substitution"
+        )
+        return result
 
     return result

@@ -146,13 +146,49 @@ def get_ring_position(
 # Per-atom substituent classification
 # ---------------------------------------------------------------------------
 
-def classify_substituent(mol: Chem.Mol, ring_atom_idx: int) -> dict:
+def _is_fused_ring_junction(
+    mol: Chem.Mol,
+    ring_atom_idx: int,
+    target_ring: set[int],
+) -> bool:
+    """Return True if *ring_atom_idx* is a junction with a fused ring.
+
+    A junction exists when a neighbour of the ring atom (that is NOT in
+    the target aromatic ring) is itself in another ring.  Alkylenedioxy
+    bridges are excluded because they are handled separately.
+    """
+    atom = mol.GetAtomWithIdx(ring_atom_idx)
+    for nbr in atom.GetNeighbors():
+        nbr_idx = nbr.GetIdx()
+        if nbr_idx in target_ring:
+            continue
+        if nbr.IsInRing():
+            return True
+    return False
+
+
+def classify_substituent(
+    mol: Chem.Mol,
+    ring_atom_idx: int,
+    target_ring: set[int] | None = None,
+) -> dict:
     """Identify the substituent attached to the given aromatic carbon.
 
     Runs each pattern in priority order and returns the first match.
     Alkylenedioxy is checked first so its oxygens aren't mis-classified
     as simple alkoxy.
+
+    If *target_ring* is provided, a fused-ring check runs before the
+    SMARTS scan: when the substituent neighbour is itself in a ring the
+    atom is classified as ``fused_ring`` (non-qualifying) rather than
+    being mis-classified as ``alkyl``.
     """
+    # --- Fused-ring check (before SMARTS) ---
+    if target_ring is not None and _is_fused_ring_junction(
+        mol, ring_atom_idx, target_ring,
+    ):
+        return {"type": "fused_ring", "detail": "fused ring", "qualifying": False}
+
     for pat, query in _COMPILED_PATTERNS:
         for match in mol.GetSubstructMatches(query):
             if pat["type"] == "alkylenedioxy":
@@ -244,7 +280,7 @@ def analyze_ring_substituents(mol: Chem.Mol) -> list[dict]:
             continue
 
         position = get_ring_position(mol, atom_idx, chain_idx)
-        sub_info = classify_substituent(mol, atom_idx)
+        sub_info = classify_substituent(mol, atom_idx, ring_set)
         results.append({"position": position, **sub_info})
 
     return results
