@@ -1,8 +1,8 @@
 # NPS Classifier — Digitally Defining Illegality
 
-A computational tool for structural screening of Novel Psychoactive Substances (NPS) under Ireland's Misuse of Drugs Act 1977 (as amended).
+A computational tool for structural screening of New psychoactive substances (NPS) under Ireland's Misuse of Drugs Act 1977 (as amended).
 
-The application uses cheminformatics techniques — SMARTS-based substructure matching, Morgan-fingerprint similarity scoring, and automated ring-substituent analysis — to determine whether a given chemical structure falls within the generic structural definitions in the Act.
+The application uses cheminformatics techniques — SMARTS-based substructure matching, Morgan-fingerprint similarity scoring, ring-substituent analysis, and post-match legislative checks — to determine whether a given chemical structure falls within the generic structural definitions in the Act.
 
 **Live demo:** [https://nps-classifier.up.railway.app](https://nps-classifier.up.railway.app) *(if hosted)*
 
@@ -10,15 +10,17 @@ The application uses cheminformatics techniques — SMARTS-based substructure ma
 
 ## How It Works
 
-The classification pipeline processes a molecule through four sequential stages:
+The classification pipeline processes a molecule through seven sequential stages:
 
 ### 1. Input Parsing
 
 The user supplies a molecule as a SMILES string (typed or drawn via the built-in JSME sketcher). RDKit parses this into an internal molecular graph.
 
+Enter the structure as the **neutral free base** (no counter-ions or charges). The app does not strip salts or neutralise protonated amines. Salt, multi-fragment, or charged inputs still run, but a warning is shown because results may be incorrect.
+
 ### 2. Exclusion Check
 
-Before any pattern matching, the molecule is compared against a list of explicitly excluded substances using **canonical SMILES identity** (not substructure matching). Under the Act, methoxyphenamine is excluded from the phenethylamine generic clause even though it is structurally a substituted phenethylamine. If the molecule is excluded, the result records `matched=True` (the structure does match the scaffold) with `excluded=True` and the statutory reason — this distinction is legally meaningful.
+Before any pattern matching, the molecule is compared against a list of explicitly excluded substances using **non-isomeric canonical SMILES identity** (not substructure matching). Stereochemistry and isotope labels are ignored for this identity check. Under the Act, methoxyphenamine is excluded from the phenethylamine generic clause even though it is structurally a substituted phenethylamine. If the molecule is excluded, the result records `matched=True` (the structure does match the scaffold) with `excluded=True` and the statutory reason — this distinction is legally meaningful.
 
 ### 3. SMARTS Substructure Matching
 
@@ -34,6 +36,8 @@ The molecule is tested against SMARTS patterns encoding the six phenethylamine b
 | N-alkyl-α-ethylphenethylamine | Ethyl + N-alkyl variant |
 
 Each SMARTS pattern requires the phenethylamine core **and at least one aromatic ring substituent** — an unsubstituted backbone (e.g. plain amphetamine) does not fall under the generic clause (those are controlled as individually named substances). The `[cH0]` atom primitive detects substituted ring carbons at ortho, meta, and para positions.
+
+If no pattern matches, the result is **No match** and the tool reports a plain-language reason (for example: no benzene ring, no phenethylamine backbone, protonated amine, β-substitution, or an unsubstituted ring).
 
 ### 4. Similarity Scoring
 
@@ -52,10 +56,25 @@ Matched molecules are scored against a reference panel of known phenethylamines 
 For matched (non-excluded) molecules, the tool identifies and classifies each substituent on the aromatic ring:
 
 - **Position** relative to the chain attachment (ortho / meta / para)
-- **Type** (halide, alkoxy, alkylenedioxy, alkyl, hydroxyl, nitro, cyano, trifluoromethyl, amino)
+- **Type** (halide, alkoxy, alkylenedioxy, alkyl, hydroxyl, nitro, cyano, trifluoromethyl, amino, alkylthio, arylthio, alkylsulfinyl, alkylselanyl, fused ring)
 - **Qualifying status** — whether the substituent is one of the four types specified in the Act's generic clause (alkyl, alkoxy, alkylenedioxy, halide)
 
-This is an annotation layer only and does not change the match verdict.
+Alkylenedioxy bridges include methylenedioxy, ethylenedioxy, propylenedioxy, and alkyl-substituted bridges. This analysis is used by the post-match checks below and can change the match verdict.
+
+### 6. Post-match legislative checks
+
+Four checks run after SMARTS matching and substituent analysis:
+
+1. **No non-alkylenedioxy fused ring** on the target benzene. A fused ring is bivalent; only an alkylenedioxy bridge is permitted.
+2. **At least one qualifying ring substituent** (alkyl, alkoxy, alkylenedioxy, or halide).
+3. **Any α-substituent is methyl or ethyl**.
+4. **Any N-substituent is a single pure alkyl group** (CₙH₂ₙ₊₁).
+
+If any check fails, the result is set to **No match** and the reason is shown.
+
+### 7. Result display
+
+The results page shows the match verdict, confidence label, similarity score, closest reference compound, ring substituents, rejection reasons, and any input warnings.
 
 ---
 
@@ -64,10 +83,13 @@ This is an annotation layer only and does not change the match verdict.
 ```
 nps_classifier/
 ├── engine/                    # Standalone cheminformatics library (no Django)
-│   ├── matching.py            # Core pipeline: parse → exclude → match → score
+│   ├── matching.py            # Core pipeline: parse → exclude → match → score → validate
 │   ├── models.py              # MatchResult dataclass
 │   ├── scoring.py             # Morgan fingerprint similarity scoring
 │   ├── substituents.py        # Ring substituent detection and classification
+│   ├── validation.py          # Post-match legislative checks
+│   ├── input_checks.py        # Free-base and deuterium input warnings
+│   ├── legal.py               # Statutory citation constant
 │   ├── utils.py               # Shared utilities
 │   └── smarts/                # SMARTS pattern definitions
 │       ├── phenethylamines.py  # Patterns + exclusions for phenethylamine class
@@ -87,9 +109,20 @@ nps_classifier/
 │       │   └── results.html   # Classification results display
 │       └── static/jsme/       # JSME molecule editor (local)
 ├── tests/                     # Pytest test suite
-│   ├── test_phenethylamines.py # SMARTS pattern validation
-│   ├── test_matching.py       # Full pipeline integration tests
-│   └── test_substituents.py   # Ring substituent analysis tests
+│   ├── test_phenethylamines.py
+│   ├── test_matching.py
+│   ├── test_substituents.py
+│   ├── test_validation.py
+│   ├── test_fused_rings.py
+│   ├── test_alkylenedioxy.py
+│   ├── test_scoring.py
+│   ├── test_exclusions.py
+│   ├── test_input_checks.py
+│   ├── test_rejection_reasons.py
+│   └── test_named_substituents.py
+├── scripts/
+│   ├── test_shulgin.py        # Quick smoke test on a PiHKAL subset
+│   └── run_validation.py      # Table 1 and PiHKAL validation reports
 ├── requirements.txt
 ├── Dockerfile
 └── manage.py
@@ -150,6 +183,18 @@ cd nps_classifier
 python -m pytest tests/ -v
 ```
 
+### Run the validation scripts
+
+`data/pihkal_179.csv` is a local validation file and is not committed. Place it at `nps_classifier/data/pihkal_179.csv`, then:
+
+```bash
+cd nps_classifier
+python scripts/test_shulgin.py
+python scripts/run_validation.py
+```
+
+`run_validation.py` writes reports to `results/` (also not committed).
+
 ### Use the engine as a Python library
 
 ```python
@@ -201,9 +246,10 @@ The registry is designed so adding a new structural class (e.g. cathinones, tryp
 
 ## Known Limitations
 
-- **Over-inclusion of hydroxyl substituents:** The `[cH0]` SMARTS primitive detects *any* non-hydrogen ring substituent, including hydroxyl groups. This means molecules like dopamine (a natural neurotransmitter with two ring hydroxyls) will match the SMARTS patterns even though hydroxyl is not one of the four qualifying substituent types in the Act. The substituent analysis correctly flags these as "not specified in Act's generic clause", but the binary match verdict remains `True`.
 - **N,N-disubstituted amines:** The SMARTS patterns use `[NX3;H1,H2]` to match primary and secondary amines. Tertiary amines (e.g. N,N-diethyl variants) do not match, which may be a gap depending on legal interpretation.
 - **Single drug class:** Currently covers phenethylamines only. The architecture supports additional classes but they have not yet been implemented.
+- **Free-base input only:** Salts and protonated forms are not automatically converted. Enter the neutral free base.
+- **–S–CH2–O– bridges:** Compounds such as 4T-MMDA-2 are currently rejected as non-alkylenedioxy fused rings, pending an author decision.
 
 ---
 

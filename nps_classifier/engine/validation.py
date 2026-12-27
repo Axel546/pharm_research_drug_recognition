@@ -1,18 +1,22 @@
 """
 engine.validation — post-match legislative validation layer.
 
-Three constraints from Ireland's Misuse of Drugs Act 1977 that are checked
+Four constraints from Ireland's Misuse of Drugs Act 1977 that are checked
 AFTER SMARTS pattern matching and substituent analysis:
 
-1. Qualifying ring substituents — at least one must be alkyl, alkoxy,
+1. Fused rings — the target benzene must not be fused to any ring other
+   than an alkylenedioxy bridge.  Non-alkylenedioxy fused rings are
+   bivalent and fall outside the generic clause.
+
+2. Qualifying ring substituents — at least one must be alkyl, alkoxy,
    alkylenedioxy, or halide.  Non-qualifying substituents alone (hydroxyl,
    fused ring junctions) do not trigger the generic clause.
 
-2. Alpha-carbon substituent — if present, must be methyl (1 C) or ethyl
+3. Alpha-carbon substituent — if present, must be methyl (1 C) or ethyl
    (2 C) only.  The Act's six parent backbones do not include propyl or
    longer alpha-substituents.
 
-3. Nitrogen substituent — if present (secondary amine), must be a pure
+4. Nitrogen substituent — if present (secondary amine), must be a pure
    N-alkyl chain (CnH2n+1).  N-benzyl, N-acyl, and other non-alkyl
    groups are not controlled under the phenethylamine clause.
 """

@@ -12,6 +12,8 @@ Legal source
     Phenethylamine generic clause.
 """
 
+from engine.legal import LEGAL_CITATION
+
 # ---------------------------------------------------------------------------
 # LEGAL CONTEXT
 # ---------------------------------------------------------------------------
@@ -84,17 +86,12 @@ Legal source
 #
 # Note on fused-ring systems:
 #   In fused aromatics (e.g. naphthalene), ring-junction carbons are also
-#   [cH0].  This means a naphthylethylamine would match even though the
-#   ring "substituent" is really a fused ring, not an alkyl/halide/etc.
-#   For a drug-law classifier, mild over-inclusion is preferable to
-#   missing controlled substances; downstream scoring or manual review
-#   can resolve ambiguous cases.
+#   [cH0], so the backbone SMARTS can still match.  The post-match
+#   fused-ring check in engine.validation then rejects any fusion other
+#   than an alkylenedioxy bridge, because a fused ring is bivalent.
 # ---------------------------------------------------------------------------
 
-_LEGAL_REF = (
-    "Misuse of Drugs Act 1977, Schedule 1, Part B — "
-    "Phenethylamine generic clause"
-)
+_LEGAL_REF = LEGAL_CITATION
 
 # Shared backbone fragment (chain from ring carbon to nitrogen).
 # Expressed as a branch off the ring atom that bears the ethylamine chain.
