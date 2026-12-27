@@ -30,7 +30,7 @@ CSRF_TRUSTED_ORIGINS = [
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.staticfiles",
-    "webapp.classifier",
+    "webapp.classifier.apps.ClassifierConfig",
 ]
 
 MIDDLEWARE = [
@@ -51,7 +51,6 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
-                "webapp.classifier.context_processors.app_version",
             ],
         },
     },

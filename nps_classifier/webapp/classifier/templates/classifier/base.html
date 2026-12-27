@@ -259,22 +259,12 @@
             font-size: 0.9rem;
             color: #9a3412;
         }
-        .site-footer {
-            margin-top: 2.5rem;
-            padding-top: 1rem;
-            border-top: 1px solid var(--border);
-            font-size: 0.8rem;
-            color: var(--muted);
-        }
         details.detail summary { cursor: pointer; }
     </style>
 </head>
 <body>
     <div class="container">
         {% block content %}{% endblock %}
-        <footer class="site-footer">
-            NPS Classifier v{{ app_version }}{% if app_commit %} · {{ app_commit }}{% endif %}
-        </footer>
     </div>
 </body>
 </html>
