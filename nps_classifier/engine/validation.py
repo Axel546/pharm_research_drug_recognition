@@ -22,11 +22,14 @@ from __future__ import annotations
 from rdkit import Chem
 
 from engine.models import MatchResult
-from engine.substituents import find_chain_attachment, _find_target_ring
+from engine.substituents import (
+    find_alkylenedioxy_bridges,
+    find_chain_attachment,
+    _find_target_ring,
+)
 
 
 _CHAIN_QUERY = Chem.MolFromSmarts("[c][CH2][CX4][NX3]")
-_DIOXY_QUERY = Chem.MolFromSmarts("[c]1[c][OX2][CH2][OX2]1")
 
 
 # ---------------------------------------------------------------------------
@@ -232,13 +235,10 @@ def validate_no_fused_rings(
 
     target_set = set(target_ring)
 
-    # Identify ring atoms covered by alkylenedioxy bridges
-    dioxy_atoms: set[int] = set()
-    if _DIOXY_QUERY is not None:
-        for match in mol.GetSubstructMatches(_DIOXY_QUERY):
-            c1, c2 = match[0], match[1]
-            if c1 in target_set and c2 in target_set:
-                dioxy_atoms.update((c1, c2))
+    bridge_rings = {
+        frozenset(bridge["ring_atoms"])
+        for bridge in find_alkylenedioxy_bridges(mol, target_ring)
+    }
 
     # Check every other ring in the molecule for fusion with the target
     ring_info = mol.GetRingInfo()
@@ -251,14 +251,17 @@ def validate_no_fused_rings(
         if len(shared) < 2:
             continue                       # not fused (need ≥2 shared atoms)
 
-        if shared <= dioxy_atoms:
-            continue                       # this is the alkylenedioxy ring
+        if frozenset(other_set) in bridge_rings:
+            continue                       # permitted alkylenedioxy bridge
 
         result.matched = False
         result.rejection_reasons.append(
             "The aromatic ring is fused with a non-alkylenedioxy ring — "
             "fused rings are bivalent and fall outside the Act's "
-            "requirement for univalent ring substitution"
+            "requirement for univalent ring substitution. Only an "
+            "alkylenedioxy bridge (oxygen–carbon chain–oxygen, such as "
+            "methylenedioxy or ethylenedioxy) is permitted; other fused "
+            "rings, including –S–CH2–O– bridges, are not."
         )
         return result
 

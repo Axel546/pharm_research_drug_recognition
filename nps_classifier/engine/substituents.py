@@ -14,16 +14,21 @@ from rdkit import Chem
 
 
 # ---------------------------------------------------------------------------
-# Substituent SMARTS — order matters (alkylenedioxy before alkoxy)
+# Alkylenedioxy bridge rules — authors may change these constants
+# ---------------------------------------------------------------------------
+# An alkylenedioxy bridge is a ring fused to the target benzene at two
+# adjacent carbons, whose other atoms are O–(C)n–O with n in 1..MAX.
+# Bridge carbons may carry alkyl substituents when the flag below is True.
+
+MAX_ALKYLENEDIOXY_BRIDGE_CARBONS = 3
+ALLOW_ALKYL_SUBSTITUENTS_ON_ALKYLENEDIOXY_BRIDGE = True
+
+
+# ---------------------------------------------------------------------------
+# Substituent SMARTS — alkylenedioxy bridges are detected separately
 # ---------------------------------------------------------------------------
 
 SUBSTITUENT_PATTERNS: list[dict] = [
-    {
-        "type": "alkylenedioxy",
-        "smarts": "[c]1[c][OX2][CH2][OX2]1",
-        "detail": "methylenedioxy",
-        "qualifying": True,
-    },
     {
         "type": "halide",
         "smarts": "[c][F]",
@@ -101,7 +106,6 @@ for _pat in SUBSTITUENT_PATTERNS:
         _COMPILED_PATTERNS.append((_pat, _q))
 
 _CHAIN_QUERY = Chem.MolFromSmarts("[c][CH2][CX4][NX3]")
-_DIOXY_QUERY = Chem.MolFromSmarts("[c]1[c][OX2][CH2][OX2]1")
 
 
 # ---------------------------------------------------------------------------
@@ -224,6 +228,149 @@ def _find_target_ring(
     return None
 
 
+def _bridge_label(n_carbons: int, substituted: bool) -> str:
+    """Human-readable label for an alkylenedioxy bridge."""
+    if substituted:
+        return "alkylenedioxy (substituted)"
+    if n_carbons == 1:
+        return "methylenedioxy"
+    if n_carbons == 2:
+        return "ethylenedioxy"
+    if n_carbons == 3:
+        return "propylenedioxy"
+    return "alkylenedioxy"
+
+
+def _bridge_path(
+    mol: Chem.Mol,
+    fused_ring: tuple[int, ...] | list[int],
+    start: int,
+    end: int,
+) -> list[int] | None:
+    """Return the atoms of *fused_ring* between adjacent *start* and *end*."""
+    ring_set = set(fused_ring)
+    start_atom = mol.GetAtomWithIdx(start)
+    step_candidates = [
+        nbr.GetIdx()
+        for nbr in start_atom.GetNeighbors()
+        if nbr.GetIdx() in ring_set and nbr.GetIdx() != end
+    ]
+    if len(step_candidates) != 1:
+        return None
+
+    path: list[int] = []
+    prev = start
+    current = step_candidates[0]
+    while current != end:
+        path.append(current)
+        next_atoms = [
+            nbr.GetIdx()
+            for nbr in mol.GetAtomWithIdx(current).GetNeighbors()
+            if nbr.GetIdx() in ring_set and nbr.GetIdx() != prev
+        ]
+        if len(next_atoms) != 1:
+            return None
+        prev = current
+        current = next_atoms[0]
+        if len(path) > MAX_ALKYLENEDIOXY_BRIDGE_CARBONS + 2:
+            return None
+    return path
+
+
+def _bridge_carbon_ok(mol: Chem.Mol, carbon_idx: int, bridge_ring: set[int]) -> tuple[bool, bool]:
+    """Return (accepted, substituted) for one bridge carbon."""
+    atom = mol.GetAtomWithIdx(carbon_idx)
+    if atom.GetAtomicNum() != 6:
+        return False, False
+    if atom.GetIsAromatic():
+        return False, False
+    if atom.GetHybridization() != Chem.rdchem.HybridizationType.SP3:
+        return False, False
+
+    substituted = False
+    for nbr in atom.GetNeighbors():
+        nbr_idx = nbr.GetIdx()
+        if nbr_idx in bridge_ring:
+            continue
+        if nbr.GetAtomicNum() == 1:
+            continue
+        if nbr.GetAtomicNum() != 6:
+            return False, False
+        if nbr.GetIsAromatic():
+            return False, False
+        if nbr.GetHybridization() != Chem.rdchem.HybridizationType.SP3:
+            return False, False
+        if not ALLOW_ALKYL_SUBSTITUENTS_ON_ALKYLENEDIOXY_BRIDGE:
+            return False, False
+        substituted = True
+    return True, substituted
+
+
+def find_alkylenedioxy_bridges(
+    mol: Chem.Mol,
+    target_ring: tuple[int, ...] | list[int] | set[int],
+) -> list[dict]:
+    """Find alkylenedioxy bridges fused to *target_ring*.
+
+    A bridge is a ring fused to the target benzene at two adjacent ring
+    carbons, whose remaining atoms are, in order, an oxygen, then 1–
+    MAX_ALKYLENEDIOXY_BRIDGE_CARBONS saturated non-aromatic carbons, then
+    an oxygen.  Bridge carbons may carry alkyl substituents when
+    ALLOW_ALKYL_SUBSTITUENTS_ON_ALKYLENEDIOXY_BRIDGE is True, but never
+    heteroatoms.
+
+    Each returned dict has keys:
+        ring_atoms, shared_atoms, bridge_carbons, n_carbons,
+        substituted, detail
+    """
+    target_set = set(target_ring)
+    bridges: list[dict] = []
+
+    for other_ring in mol.GetRingInfo().AtomRings():
+        other_set = set(other_ring)
+        shared = target_set & other_set
+        if len(shared) != 2:
+            continue
+        c1, c2 = tuple(shared)
+        if mol.GetBondBetweenAtoms(c1, c2) is None:
+            continue
+
+        path = _bridge_path(mol, other_ring, c1, c2)
+        if path is None or len(path) < 3:
+            continue
+
+        first, last = path[0], path[-1]
+        carbons = path[1:-1]
+        if mol.GetAtomWithIdx(first).GetAtomicNum() != 8:
+            continue
+        if mol.GetAtomWithIdx(last).GetAtomicNum() != 8:
+            continue
+        if not (1 <= len(carbons) <= MAX_ALKYLENEDIOXY_BRIDGE_CARBONS):
+            continue
+
+        substituted = False
+        carbons_ok = True
+        for carbon_idx in carbons:
+            ok, is_sub = _bridge_carbon_ok(mol, carbon_idx, other_set)
+            if not ok:
+                carbons_ok = False
+                break
+            substituted = substituted or is_sub
+        if not carbons_ok:
+            continue
+
+        bridges.append({
+            "ring_atoms": other_set,
+            "shared_atoms": {c1, c2},
+            "bridge_carbons": carbons,
+            "n_carbons": len(carbons),
+            "substituted": substituted,
+            "detail": _bridge_label(len(carbons), substituted),
+        })
+
+    return bridges
+
+
 def _detect_alkylenedioxy(
     mol: Chem.Mol,
     ring_set: set[int],
@@ -232,14 +379,10 @@ def _detect_alkylenedioxy(
     """Detect alkylenedioxy bridges and return (entries, covered_atoms)."""
     results: list[dict] = []
     covered: set[int] = set()
-    if _DIOXY_QUERY is None:
-        return results, covered
 
-    for match in mol.GetSubstructMatches(_DIOXY_QUERY):
-        c1, c2 = match[0], match[1]
-        if c1 not in ring_set or c2 not in ring_set:
-            continue
-        covered.update((c1, c2))
+    for bridge in find_alkylenedioxy_bridges(mol, ring_set):
+        c1, c2 = tuple(bridge["shared_atoms"])
+        covered.update(bridge["shared_atoms"])
         closer = c1 if (
             len(Chem.GetShortestPath(mol, chain_idx, c1))
             <= len(Chem.GetShortestPath(mol, chain_idx, c2))
@@ -247,7 +390,7 @@ def _detect_alkylenedioxy(
         results.append({
             "position": get_ring_position(mol, closer, chain_idx),
             "type": "alkylenedioxy",
-            "detail": "methylenedioxy",
+            "detail": bridge["detail"],
             "qualifying": True,
         })
 
