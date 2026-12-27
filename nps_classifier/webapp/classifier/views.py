@@ -5,6 +5,11 @@ from rdkit import Chem
 from rdkit.Chem import rdDepictor
 from rdkit.Chem.Draw import rdMolDraw2D
 
+from engine.input_checks import (
+    DEUTERIUM_WARNING,
+    FREE_BASE_WARNING,
+    collect_input_warnings_from_smiles,
+)
 from engine.matching import check_smiles
 from engine.scoring import classify_confidence
 
@@ -30,16 +35,9 @@ def classify(request):
 
     smiles = form.cleaned_data["smiles"]
     results = check_smiles(smiles)
-
-    # Deuterium advisory — [2H] or D in SMILES indicates deuterium
-    deuterium_warning = None
-    if "[2H]" in smiles or "[D]" in smiles:
-        deuterium_warning = (
-            "This compound contains deuterium. The structure may fall "
-            "within legislative control but confirm with the relevant "
-            "authority as to whether or not the presence of deuterium "
-            "beyond natural isotopic abundance excludes it from control."
-        )
+    warnings = collect_input_warnings_from_smiles(smiles)
+    deuterium_warning = DEUTERIUM_WARNING if DEUTERIUM_WARNING in warnings else None
+    free_base_warning = FREE_BASE_WARNING if FREE_BASE_WARNING in warnings else None
 
     result_rows = [
         (
@@ -55,6 +53,8 @@ def classify(request):
         "result_rows": result_rows,
         "has_results": len(results) > 0,
         "deuterium_warning": deuterium_warning,
+        "free_base_warning": free_base_warning,
+        "input_warnings": warnings,
     })
 
 
