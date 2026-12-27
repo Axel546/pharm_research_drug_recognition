@@ -55,6 +55,177 @@ def check_exclusions(
 
 
 # ---------------------------------------------------------------------------
+# Reasons when no backbone SMARTS matches
+# ---------------------------------------------------------------------------
+
+_REASON_NO_BENZENE = (
+    "No benzene ring was found, so the phenethylamine generic definition "
+    "does not apply."
+)
+_REASON_NO_BACKBONE = (
+    "No phenethylamine backbone (benzene ring–C–C–N) was found, so the "
+    "generic definition does not apply."
+)
+_REASON_PROTONATED = (
+    "The amine nitrogen is charged or protonated. The app is designed for "
+    "the neutral free base; please re-enter the structure without charges "
+    "or counter-ions."
+)
+_REASON_BETA = (
+    "The carbon next to the ring (the β-position) is substituted; the "
+    "statutory backbones have an unsubstituted CH2 at this position."
+)
+_REASON_ALPHA_TWO = (
+    "The α-carbon has two substituents; the backbones allow at most one "
+    "α-substituent (methyl or ethyl)."
+)
+_REASON_N_TWO = (
+    "The nitrogen has two substituents; the definition covers N-alkyl "
+    "(one alkyl group) only."
+)
+_REASON_CHAIN_RING = (
+    "The side chain is part of a ring, so the structure is not one of the "
+    "six statutory phenethylamine backbones."
+)
+_REASON_NO_RING_SUB = (
+    "No ring substituent: the generic definition requires substitution in "
+    "the ring. Unsubstituted backbones fall outside this definition; some "
+    "(e.g. amphetamine, methamphetamine) are controlled as individually "
+    "listed substances, which this tool does not check."
+)
+_REASON_FALLBACK = (
+    "The structure does not match the phenethylamine generic definition."
+)
+
+
+def _benzene_rings(mol: Chem.Mol) -> list[tuple[int, ...]]:
+    rings: list[tuple[int, ...]] = []
+    for ring in mol.GetRingInfo().AtomRings():
+        if len(ring) != 6:
+            continue
+        if all(
+            mol.GetAtomWithIdx(i).GetAtomicNum() == 6
+            and mol.GetAtomWithIdx(i).GetIsAromatic()
+            for i in ring
+        ):
+            rings.append(ring)
+    return rings
+
+
+def _candidate_chains(mol: Chem.Mol, benzene_atoms: set[int]) -> list[tuple[int, int, int, int]]:
+    """Return (ring_c, beta_c, alpha_c, nitrogen) chains from a benzene ring."""
+    chains: list[tuple[int, int, int, int]] = []
+    for ring_idx in benzene_atoms:
+        ring_atom = mol.GetAtomWithIdx(ring_idx)
+        for beta in ring_atom.GetNeighbors():
+            if beta.GetAtomicNum() != 6 or beta.GetIdx() in benzene_atoms:
+                continue
+            for alpha in beta.GetNeighbors():
+                if alpha.GetIdx() == ring_idx or alpha.GetAtomicNum() != 6:
+                    continue
+                for nitrogen in alpha.GetNeighbors():
+                    if nitrogen.GetIdx() == beta.GetIdx():
+                        continue
+                    if nitrogen.GetAtomicNum() != 7:
+                        continue
+                    chains.append((ring_idx, beta.GetIdx(), alpha.GetIdx(), nitrogen.GetIdx()))
+    return chains
+
+
+def _nitrogen_is_charged(mol: Chem.Mol, n_idx: int) -> bool:
+    atom = mol.GetAtomWithIdx(n_idx)
+    return atom.GetFormalCharge() != 0 or atom.GetTotalDegree() > 3
+
+
+def explain_unmatched(mol: Chem.Mol) -> list[str]:
+    """Return at least one plain-language reason why no backbone matched."""
+    rings = _benzene_rings(mol)
+    if not rings:
+        return [_REASON_NO_BENZENE]
+
+    benzene_atoms = {idx for ring in rings for idx in ring}
+    chains = _candidate_chains(mol, benzene_atoms)
+    if not chains:
+        return [_REASON_NO_BACKBONE]
+
+    neutral_chains = [
+        chain for chain in chains if not _nitrogen_is_charged(mol, chain[3])
+    ]
+    if not neutral_chains:
+        return [_REASON_PROTONATED]
+
+    # Prefer the most specific structural problem among neutral chains.
+    saw_ring = False
+    saw_beta = False
+    saw_alpha = False
+    saw_n_two = False
+    saw_unsubstituted = False
+
+    for ring_idx, beta_idx, alpha_idx, n_idx in neutral_chains:
+        beta = mol.GetAtomWithIdx(beta_idx)
+        alpha = mol.GetAtomWithIdx(alpha_idx)
+        nitrogen = mol.GetAtomWithIdx(n_idx)
+
+        chain_in_ring = beta.IsInRing() or alpha.IsInRing() or nitrogen.IsInRing()
+        if chain_in_ring:
+            saw_ring = True
+            continue
+
+        if beta.GetTotalNumHs() != 2 or beta.GetDegree() != 2:
+            saw_beta = True
+            continue
+
+        alpha_substituents = [
+            nbr for nbr in alpha.GetNeighbors()
+            if nbr.GetIdx() not in (beta_idx, n_idx) and nbr.GetAtomicNum() != 1
+        ]
+        if len(alpha_substituents) > 1 or alpha.GetTotalNumHs() == 0:
+            saw_alpha = True
+            continue
+
+        n_substituents = [
+            nbr for nbr in nitrogen.GetNeighbors()
+            if nbr.GetIdx() != alpha_idx and nbr.GetAtomicNum() != 1
+        ]
+        if len(n_substituents) > 1 or nitrogen.GetTotalNumHs() == 0:
+            saw_n_two = True
+            continue
+
+        ring_atom = mol.GetAtomWithIdx(ring_idx)
+        extra_substituted = False
+        target_ring = None
+        for ring in rings:
+            if ring_idx in ring:
+                target_ring = ring
+                break
+        if target_ring is not None:
+            for idx in target_ring:
+                if idx == ring_idx:
+                    continue
+                if mol.GetAtomWithIdx(idx).GetTotalNumHs() == 0:
+                    extra_substituted = True
+                    break
+        if not extra_substituted:
+            saw_unsubstituted = True
+            continue
+
+        # Backbone looks fine but the SMARTS still failed.
+        return [_REASON_FALLBACK]
+
+    if saw_ring:
+        return [_REASON_CHAIN_RING]
+    if saw_beta:
+        return [_REASON_BETA]
+    if saw_alpha:
+        return [_REASON_ALPHA_TWO]
+    if saw_n_two:
+        return [_REASON_N_TWO]
+    if saw_unsubstituted:
+        return [_REASON_NO_RING_SUB]
+    return [_REASON_FALLBACK]
+
+
+# ---------------------------------------------------------------------------
 # Pattern matching
 # ---------------------------------------------------------------------------
 
@@ -137,6 +308,7 @@ def check_molecule(mol: Chem.Mol) -> list[MatchResult]:
                 class_name=class_name,
                 matched=False,
                 matched_patterns=[],
+                rejection_reasons=explain_unmatched(mol),
             ))
 
     results = enrich_results(results, mol)
