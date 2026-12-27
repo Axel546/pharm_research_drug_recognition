@@ -95,6 +95,30 @@ SUBSTITUENT_PATTERNS: list[dict] = [
         "detail": "amino",
         "qualifying": False,
     },
+    {
+        "type": "alkylthio",
+        "smarts": "[c][SX2][CX4]",
+        "detail": "alkylthio",
+        "qualifying": False,
+    },
+    {
+        "type": "arylthio",
+        "smarts": "[c][SX2][c]",
+        "detail": "arylthio",
+        "qualifying": False,
+    },
+    {
+        "type": "alkylsulfinyl",
+        "smarts": "[c][SX3](=O)[#6]",
+        "detail": "alkylsulfinyl",
+        "qualifying": False,
+    },
+    {
+        "type": "alkylselanyl",
+        "smarts": "[c][Se][CX4]",
+        "detail": "alkylselanyl",
+        "qualifying": False,
+    },
 ]
 
 
