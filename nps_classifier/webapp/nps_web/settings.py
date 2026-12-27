@@ -51,6 +51,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "webapp.classifier.context_processors.app_version",
             ],
         },
     },

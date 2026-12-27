@@ -250,11 +250,31 @@
         .transfer-note { font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; }
         .transfer-confirm { font-size: 0.85rem; color: var(--green); margin-top: 0.5rem; display: none; }
         .input-note { font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+        .scope-notice {
+            background: #fff7ed;
+            border: 1px solid #fdba74;
+            border-radius: var(--radius);
+            padding: 0.85rem 1rem;
+            margin-bottom: 1.25rem;
+            font-size: 0.9rem;
+            color: #9a3412;
+        }
+        .site-footer {
+            margin-top: 2.5rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+        details.detail summary { cursor: pointer; }
     </style>
 </head>
 <body>
     <div class="container">
         {% block content %}{% endblock %}
+        <footer class="site-footer">
+            NPS Classifier v{{ app_version }}{% if app_commit %} · {{ app_commit }}{% endif %}
+        </footer>
     </div>
 </body>
 </html>

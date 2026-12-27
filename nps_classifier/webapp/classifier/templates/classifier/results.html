@@ -5,6 +5,10 @@
 {% block content %}
 <h1>Classification Results</h1>
 
+<div class="scope-notice">
+    "No match" means the structure does not meet this specific generic definition (ring-substituted phenethylamines). It does not mean the substance is not controlled: it may be controlled under other provisions, for example as an individually listed substance. Results and confidence labels are decision support only — they are not legal determinations or validated measures of legal certainty — and should be reviewed by a qualified person.
+</div>
+
 <div class="query">{{ smiles }}</div>
 
 <div class="query-mol">
@@ -52,7 +56,34 @@
 
         <div class="detail">
             <strong>Similarity score:</strong> {{ r.similarity_score|floatformat:2 }}
+            {% if r.closest_reference %}
+                — closest reference: {{ r.closest_reference }}, {{ r.similarity_score|floatformat:2 }}
+            {% endif %}
         </div>
+
+        {% if r.reference_scores %}
+        <details class="detail">
+            <summary><strong>Scores against every reference compound</strong></summary>
+            <div class="sub-table-wrap">
+            <table class="sub-table">
+                <thead>
+                    <tr>
+                        <th>Reference</th>
+                        <th>Score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for item in r.reference_scores %}
+                    <tr>
+                        <td>{{ item.name }}</td>
+                        <td>{{ item.score|floatformat:3 }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </details>
+        {% endif %}
 
         {% if r.matched_patterns %}
         <div class="detail">
