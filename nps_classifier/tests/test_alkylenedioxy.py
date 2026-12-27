@@ -42,6 +42,11 @@ SHOULD_MATCH = [
         "alkylenedioxy (substituted)",
         id="2,2-dimethyl-MDA — substituted bridge",
     ),
+    pytest.param(
+        "CC(N)Cc1ccc2c(c1)OC(CC)O2",
+        "alkylenedioxy (substituted)",
+        id="ethyl on the bridge — pure alkyl substituent",
+    ),
 ]
 
 
@@ -55,6 +60,10 @@ SHOULD_REJECT = [
     pytest.param("CC(N)Cc1ccc2CCOc2c1", id="dihydrobenzofuran APDB-type"),
     pytest.param("NC1Cc2ccccc2C1", id="2-aminoindane"),
     pytest.param("NC(C)CC1=C(OC)C=C(SCO2)C2=C1", id="4T-MMDA-2 — S-CH2-O bridge"),
+    pytest.param(
+        "CC(N)Cc1ccc2c(c1)OC(CO)O2",
+        id="CH2OH on the bridge — not a pure alkyl substituent",
+    ),
 ]
 
 
@@ -106,3 +115,28 @@ def test_thio_bridge_rejection_reason_is_clear():
     joined = " ".join(r.rejection_reasons).lower()
     assert "fused" in joined
     assert "alkylenedioxy" in joined
+    assert "s–ch2–o" not in joined
+    assert "s-ch2-o" not in joined
+
+
+def test_hydroxymethyl_bridge_is_not_alkylenedioxy():
+    smiles = "CC(N)Cc1ccc2c(c1)OC(CO)O2"
+    mol = Chem.MolFromSmiles(smiles)
+    subs = analyze_ring_substituents(mol)
+    assert not any(s["type"] == "alkylenedioxy" for s in subs)
+
+    r = _phen_result(check_smiles(smiles))
+    assert r.matched is False
+    assert any("fused" in reason.lower() for reason in r.rejection_reasons)
+
+
+def test_ethyl_bridge_is_substituted_alkylenedioxy():
+    smiles = "CC(N)Cc1ccc2c(c1)OC(CC)O2"
+    mol = Chem.MolFromSmiles(smiles)
+    subs = analyze_ring_substituents(mol)
+    dioxy = [s for s in subs if s["type"] == "alkylenedioxy"]
+    assert len(dioxy) == 1
+    assert dioxy[0]["detail"] == "alkylenedioxy (substituted)"
+
+    r = _phen_result(check_smiles(smiles))
+    assert r.matched is True

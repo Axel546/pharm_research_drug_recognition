@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from rdkit import Chem
 
+from engine.chem_utils import is_alkyl
+
 
 # ---------------------------------------------------------------------------
 # Alkylenedioxy bridge rules — authors may change these constants
@@ -203,8 +205,8 @@ def classify_substituent(
     """Identify the substituent attached to the given aromatic carbon.
 
     Runs each pattern in priority order and returns the first match.
-    Alkylenedioxy is checked first so its oxygens aren't mis-classified
-    as simple alkoxy.
+    Alkylenedioxy bridges are detected separately and those ring atoms
+    are skipped before this function is called.
 
     If *target_ring* is provided, a fused-ring check runs before the
     SMARTS scan: when the substituent neighbour is itself in a ring the
@@ -219,20 +221,12 @@ def classify_substituent(
 
     for pat, query in _COMPILED_PATTERNS:
         for match in mol.GetSubstructMatches(query):
-            if pat["type"] == "alkylenedioxy":
-                if ring_atom_idx in (match[0], match[1]):
-                    return {
-                        "type": pat["type"],
-                        "detail": pat["detail"],
-                        "qualifying": pat["qualifying"],
-                    }
-            else:
-                if match[0] == ring_atom_idx:
-                    return {
-                        "type": pat["type"],
-                        "detail": pat["detail"],
-                        "qualifying": pat["qualifying"],
-                    }
+            if match[0] == ring_atom_idx:
+                return {
+                    "type": pat["type"],
+                    "detail": pat["detail"],
+                    "qualifying": pat["qualifying"],
+                }
     return {"type": "unknown", "detail": "unknown", "qualifying": False}
 
 
@@ -318,13 +312,10 @@ def _bridge_carbon_ok(mol: Chem.Mol, carbon_idx: int, bridge_ring: set[int]) -> 
             continue
         if nbr.GetAtomicNum() == 1:
             continue
-        if nbr.GetAtomicNum() != 6:
-            return False, False
-        if nbr.GetIsAromatic():
-            return False, False
-        if nbr.GetHybridization() != Chem.rdchem.HybridizationType.SP3:
-            return False, False
         if not ALLOW_ALKYL_SUBSTITUENTS_ON_ALKYLENEDIOXY_BRIDGE:
+            return False, False
+        _length, is_pure_alkyl = is_alkyl(mol, nbr_idx, carbon_idx)
+        if not is_pure_alkyl:
             return False, False
         substituted = True
     return True, substituted
