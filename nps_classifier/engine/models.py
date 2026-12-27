@@ -19,6 +19,8 @@ class MatchResult:
     excluded: bool = False
     exclusion_reason: str = ""
     similarity_score: float = 0.0
+    closest_reference: str = ""
+    reference_scores: list = field(default_factory=list)
     highlighted_atoms: list = field(default_factory=list)
     ring_substituents: list = field(default_factory=list)
     rejection_reasons: list[str] = field(default_factory=list)
