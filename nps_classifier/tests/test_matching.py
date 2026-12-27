@@ -149,7 +149,7 @@ class TestRegistryIntegration:
     def test_class_names_match_registry(self):
         """The class_name in each MatchResult should correspond to a
         registered class."""
-        mol = Chem.MolFromSmiles("NCCc1cc(Br)c(OC)cc1OC")  # 2C-B
+        mol = Chem.MolFromSmiles("NCCc1cc(OC)c(Br)cc1OC")  # 2C-B
         results = check_molecule(mol)
 
         registered = set(registry.get_all_classes())
@@ -207,7 +207,7 @@ class TestEdgeCasesPipeline:
     def test_check_molecule_with_mol_object(self):
         """check_molecule should accept a pre-parsed Mol object and
         produce the same classification as check_smiles."""
-        smiles = "NCCc1cc(Br)c(OC)cc1OC"  # 2C-B
+        smiles = "NCCc1cc(OC)c(Br)cc1OC"  # 2C-B
         mol = Chem.MolFromSmiles(smiles)
 
         results_mol = check_molecule(mol)

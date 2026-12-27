@@ -51,7 +51,7 @@ class TestMDMA:
 # 2C-B — bromine + two methoxy, all qualifying
 # -----------------------------------------------------------------------
 class Test2CB:
-    SMILES = "NCCc1cc(Br)c(OC)cc1OC"
+    SMILES = "NCCc1cc(OC)c(Br)cc1OC"
 
     def test_finds_three_substituents(self):
         subs = _subs(self.SMILES)
@@ -77,6 +77,19 @@ class Test2CB:
     def test_all_qualifying(self):
         subs = _subs(self.SMILES)
         assert all(s["qualifying"] for s in subs)
+
+    def test_positions(self):
+        """True 2C-B is 4-bromo-2,5-dimethoxy: OMe ortho, Br para, OMe meta."""
+        subs = _subs(self.SMILES)
+        by_pos = {s["position"]: s for s in subs}
+        assert set(by_pos) == {"ortho", "meta", "para"}
+        alkoxy_positions = sorted(
+            s["position"] for s in subs if s["type"] == "alkoxy"
+        )
+        assert alkoxy_positions == ["meta", "ortho"]
+        bromide = next(s for s in subs if s["type"] == "halide")
+        assert bromide["position"] == "para"
+        assert bromide["detail"] == "bromine"
 
 
 # -----------------------------------------------------------------------
@@ -151,7 +164,7 @@ class TestNitroamphetamine:
 # DOB — bromine + two methoxy, all qualifying
 # -----------------------------------------------------------------------
 class TestDOB:
-    SMILES = "CC(N)Cc1ccc(Br)c(OC)c1OC"
+    SMILES = "CC(N)Cc1cc(OC)c(Br)cc1OC"
 
     def test_finds_three_substituents(self):
         subs = _subs(self.SMILES)
@@ -177,6 +190,19 @@ class TestDOB:
     def test_all_qualifying(self):
         subs = _subs(self.SMILES)
         assert all(s["qualifying"] for s in subs)
+
+    def test_positions(self):
+        """True DOB is 4-bromo-2,5-dimethoxy: OMe ortho, Br para, OMe meta."""
+        subs = _subs(self.SMILES)
+        by_pos = {s["position"]: s for s in subs}
+        assert set(by_pos) == {"ortho", "meta", "para"}
+        alkoxy_positions = sorted(
+            s["position"] for s in subs if s["type"] == "alkoxy"
+        )
+        assert alkoxy_positions == ["meta", "ortho"]
+        bromide = next(s for s in subs if s["type"] == "halide")
+        assert bromide["position"] == "para"
+        assert bromide["detail"] == "bromine"
 
 
 # -----------------------------------------------------------------------

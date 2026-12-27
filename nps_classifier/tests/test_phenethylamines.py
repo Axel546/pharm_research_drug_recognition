@@ -92,15 +92,15 @@ KNOWN_POSITIVES = [
         id="mescaline — triple alkoxy (3,4,5-trimethoxy)",
     ),
     pytest.param(
-        "NCCc1cc(Br)c(OC)cc1OC",
+        "NCCc1cc(OC)c(Br)cc1OC",
         id="2C-B — halide (Br) + alkoxy (2,5-diOMe)",
     ),
     pytest.param(
-        "CC(N)Cc1ccc(Br)c(OC)c1OC",
+        "CC(N)Cc1cc(OC)c(Br)cc1OC",
         id="DOB — halide (Br) + alkoxy + alpha-methyl",
     ),
     pytest.param(
-        "NCCc1cc(I)c(OC)cc1OC",
+        "NCCc1cc(OC)c(I)cc1OC",
         id="2C-I — halide (I) + alkoxy (2,5-diOMe)",
     ),
     # 25I-NBOMe: N-(2-methoxybenzyl)-2,5-dimethoxy-4-iodophenethylamine.
@@ -108,11 +108,11 @@ KNOWN_POSITIVES = [
     # Note: the incorrect SMILES COc1ccc(CNNCCc2...)cc1 has an N-N
     # hydrazine bond — the correct SMILES places C between the two N.
     pytest.param(
-        "COc1ccccc1CNCCc1cc(I)c(OC)cc1OC",
+        "COc1ccccc1CNCCc1cc(OC)c(I)cc1OC",
         id="25I-NBOMe — complex N-sub + I + diOMe ring subs",
     ),
     pytest.param(
-        "CC(N)Cc1ccc(C)c(OC)c1OC",
+        "CC(N)Cc1cc(OC)c(C)cc1OC",
         id="DOM — alkyl (4-Me) + alkoxy (2,5-diOMe) + alpha-methyl",
     ),
     pytest.param(

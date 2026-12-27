@@ -5,9 +5,10 @@ Validates that compounds with non-alkylenedioxy fused rings are correctly
 rejected by the classifier, while MDMA-style alkylenedioxy compounds and
 simple ring-substituted phenethylamines continue to match.
 
-These test cases correspond to PiHKAL compound numbers flagged by
-Prof Kavanagh: #28 (2C-G-3), #29 (2C-G-4), #30 (2C-G-5), #31 (2C-G-N),
-#79 (F-2), #80 (F-22), #82 (G-3), #83 (G-4), #84 (G-5), #85 (G-N).
+These test cases correspond to PiHKAL compound numbers:
+#28 (2C-G-3), #29 (2C-G-4), #30 (2C-G-5), #31 (2C-G-N),
+#79 (F-2), #80 (F-22), #82 (G-3), #83 (G-4), #84 (G-5), #86 (G-N).
+#85 is GANESHA, which is not a fused-ring compound.
 """
 
 import pytest
@@ -78,11 +79,11 @@ SHOULD_STILL_MATCH = [
         id="MDMA — alkylenedioxy IS permitted",
     ),
     pytest.param(
-        "NCCc1cc(Br)c(OC)cc1OC", True,
+        "NCCc1cc(OC)c(Br)cc1OC", True,
         id="2C-B — halide + alkoxy",
     ),
     pytest.param(
-        "CC(N)Cc1ccc(C)c(OC)c1OC", True,
+        "CC(N)Cc1cc(OC)c(C)cc1OC", True,
         id="DOM — alkyl + alkoxy",
     ),
     pytest.param(
