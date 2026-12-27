@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.1.1 — 2026-12-27
+
+### Changed
+
+- Removed the version footer from the web pages. The app version, git commit, RDKit version, Django version and Python version are now logged once at startup.
+- Softened the fused-ring rejection message so it no longer states an unsettled claim about –S–CH2–O– bridges. 4T-MMDA-2 is still rejected.
+- Alkylenedioxy bridge substituents must now be pure alkyl groups all the way out. A bridge substituent such as –CH2OH is no longer treated as alkylenedioxy.
+- The results-page similarity line no longer repeats the score.
+
+### Notes
+
+- Classification results for the Table 1 and PiHKAL sets are unchanged apart from the fused-ring message wording.
+
 ## v1.1.0 — 2026-12-27
 
 ### Fixed

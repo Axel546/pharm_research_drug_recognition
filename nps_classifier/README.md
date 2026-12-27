@@ -74,7 +74,7 @@ If any check fails, the result is set to **No match** and the reason is shown.
 
 ### 7. Result display
 
-The results page shows the match verdict, confidence label, similarity score, closest reference compound, ring substituents, rejection reasons, and any input warnings.
+The results page shows the match verdict, confidence label, similarity score, closest reference compound, ring substituents, rejection reasons, and any input warnings. The app version, git commit, RDKit version, Django version and Python version are logged once at startup and are not shown on any web page.
 
 ---
 
@@ -88,6 +88,7 @@ nps_classifier/
 │   ├── scoring.py             # Morgan fingerprint similarity scoring
 │   ├── substituents.py        # Ring substituent detection and classification
 │   ├── validation.py          # Post-match legislative checks
+│   ├── chem_utils.py          # Shared alkyl-walk helper
 │   ├── input_checks.py        # Free-base and deuterium input warnings
 │   ├── legal.py               # Statutory citation constant
 │   ├── utils.py               # Shared utilities

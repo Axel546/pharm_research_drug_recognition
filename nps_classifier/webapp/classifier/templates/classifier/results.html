@@ -57,7 +57,7 @@
         <div class="detail">
             <strong>Similarity score:</strong> {{ r.similarity_score|floatformat:2 }}
             {% if r.closest_reference %}
-                — closest reference: {{ r.closest_reference }}, {{ r.similarity_score|floatformat:2 }}
+                (closest reference: {{ r.closest_reference }})
             {% endif %}
         </div>
 
