@@ -32,23 +32,23 @@ def check_exclusions(
 ) -> tuple[bool, str]:
     """Check whether *mol* exactly matches any exclusion entry.
 
-    Comparison uses canonical SMILES so that different input representations
-    of the same molecule are correctly identified (e.g. different atom
-    orderings, implicit/explicit hydrogens).  This is an *exact identity*
-    check — not a substructure search.
+    Comparison uses non-isomeric canonical SMILES so that different input
+    representations of the same molecule are correctly identified
+    (e.g. different atom orderings, stereochemistry, or isotope labels).
+    This is an *exact identity* check — not a substructure search.
 
     Returns
     -------
     (True, reason)  if the molecule matches an exclusion.
     (False, "")     otherwise.
     """
-    mol_canonical = Chem.MolToSmiles(mol)
+    mol_canonical = Chem.MolToSmiles(mol, isomericSmiles=False)
 
     for exc in exclusions:
         exc_mol = Chem.MolFromSmiles(exc["smiles"])
         if exc_mol is None:
             continue
-        if Chem.MolToSmiles(exc_mol) == mol_canonical:
+        if Chem.MolToSmiles(exc_mol, isomericSmiles=False) == mol_canonical:
             return True, exc.get("reason", "")
 
     return False, ""
