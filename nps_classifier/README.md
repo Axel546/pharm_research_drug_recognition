@@ -20,6 +20,8 @@ The user supplies a molecule as a SMILES string (typed or drawn via the built-in
 
 Enter the structure as the **neutral free base** (no counter-ions or charges). The app does not strip salts or neutralise protonated amines. Salt, multi-fragment, or charged inputs still run, but a warning is shown because results may be incorrect.
 
+Deuterium is treated as hydrogen for classification and flagged with an advisory.
+
 ### 2. Exclusion Check
 
 Before any pattern matching, the molecule is compared against a list of explicitly excluded substances using **non-isomeric canonical SMILES identity** (not substructure matching). Stereochemistry and isotope labels are ignored for this identity check. Under the Act, methoxyphenamine is excluded from the phenethylamine generic clause even though it is structurally a substituted phenethylamine. If the molecule is excluded, the result records `matched=True` (the structure does match the scaffold) with `excluded=True` and the statutory reason — this distinction is legally meaningful.
@@ -126,7 +128,8 @@ nps_classifier/
 │   ├── test_rejection_reasons.py
 │   ├── test_named_substituents.py
 │   ├── test_legal.py
-│   └── test_run_validation.py
+│   ├── test_run_validation.py
+│   └── test_deuterium.py
 ├── scripts/
 │   ├── test_shulgin.py        # Quick smoke test on a PiHKAL subset
 │   └── run_validation.py      # Table 1, PiHKAL, and external-set reports

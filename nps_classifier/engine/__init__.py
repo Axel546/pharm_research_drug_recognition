@@ -6,4 +6,4 @@ and classification of new psychoactive substances. It has no web
 framework dependencies and can be used as a library independently.
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"

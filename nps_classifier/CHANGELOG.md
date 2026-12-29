@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.1 — 2026-12-29
+
+### Changed
+
+- Deuterium and other hydrogen isotopes are treated as ordinary hydrogen for classification. A deuterated analogue is classified the same as its parent, including SMARTS matching, the exclusion check, the four post-match checks, substituent analysis, No match explanations, and similarity scoring. The deuterium advisory still appears, with unchanged wording, and the drawn structure still shows the original input.
+
+### Notes
+
+- Table 1 results are unchanged. Among the PiHKAL set, only 4-D (#50) and Beta-D (#51) change: their similarity and closest reference now match the undeuterated parent, and 4-D’s ring CD₃ is labelled alkyl again. Both remain Match.
+
 ## v1.2.0 — 2026-12-29
 
 ### Changed
