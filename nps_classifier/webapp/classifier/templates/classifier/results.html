@@ -55,6 +55,10 @@
         <span class="badge badge-confidence">{{ confidence }}</span>
 
         <div class="detail">
+            <strong>Definition evaluated:</strong> {{ legal_citation }}
+        </div>
+
+        <div class="detail">
             <strong>Similarity score:</strong> {{ r.similarity_score|floatformat:2 }}
             {% if r.closest_reference %}
                 (closest reference: {{ r.closest_reference }})

@@ -8,8 +8,10 @@ derived from six phenethylamine parent scaffolds by substitution in the
 aromatic ring with alkyl, alkoxy, alkylenedioxy, or halide groups.
 
 Legal source
-    Misuse of Drugs Act 1977, Schedule 1, Part B —
-    Phenethylamine generic clause.
+    Phenethylamine generic clause: Misuse of Drugs Act 1977, Schedule,
+    paragraph 1A(l) (inserted by the Misuse of Drugs (Amendment) Act 2015);
+    Misuse of Drugs Regulations 2017 (S.I. No. 173 of 2017), Schedule 1,
+    paragraph 1(l).
 """
 
 from engine.legal import LEGAL_CITATION

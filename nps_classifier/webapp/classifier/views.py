@@ -10,6 +10,7 @@ from engine.input_checks import (
     FREE_BASE_WARNING,
     collect_input_warnings_from_smiles,
 )
+from engine.legal import LEGAL_CITATION
 from engine.matching import check_smiles
 from engine.scoring import classify_confidence
 
@@ -55,6 +56,7 @@ def classify(request):
         "deuterium_warning": deuterium_warning,
         "free_base_warning": free_base_warning,
         "input_warnings": warnings,
+        "legal_citation": LEGAL_CITATION,
     })
 
 

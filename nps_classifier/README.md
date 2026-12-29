@@ -4,6 +4,8 @@ A computational tool for structural screening of New psychoactive substances (NP
 
 The application uses cheminformatics techniques — SMARTS-based substructure matching, Morgan-fingerprint similarity scoring, ring-substituent analysis, and post-match legislative checks — to determine whether a given chemical structure falls within the generic structural definitions in the Act.
 
+The definition evaluated is the phenethylamine generic clause: Misuse of Drugs Act 1977, Schedule, paragraph 1A(l) (inserted by the Misuse of Drugs (Amendment) Act 2015); Misuse of Drugs Regulations 2017 (S.I. No. 173 of 2017), Schedule 1, paragraph 1(l).
+
 **Live demo:** [https://nps-classifier.up.railway.app](https://nps-classifier.up.railway.app) *(if hosted)*
 
 ---
@@ -74,7 +76,7 @@ If any check fails, the result is set to **No match** and the reason is shown.
 
 ### 7. Result display
 
-The results page shows the match verdict, confidence label, similarity score, closest reference compound, ring substituents, rejection reasons, and any input warnings. The app version, git commit, RDKit version, Django version and Python version are logged once at startup and are not shown on any web page.
+The results page shows the match verdict, confidence label, the definition evaluated, similarity score, closest reference compound, ring substituents, rejection reasons, and any input warnings. Each result card shows “Definition evaluated:” followed by the Act and Regulations citation. The app version, git commit, RDKit version, Django version and Python version are logged once at startup and are not shown on any web page.
 
 ---
 
