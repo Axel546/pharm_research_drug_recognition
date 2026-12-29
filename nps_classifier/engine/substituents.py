@@ -23,10 +23,9 @@ from engine.chem_utils import is_alkyl
 # Alkylenedioxy bridge rules — authors may change these constants
 # ---------------------------------------------------------------------------
 # An alkylenedioxy bridge is a ring fused to the target benzene at two
-# adjacent carbons, whose other atoms are O–(C)n–O with n in 1..MAX.
+# adjacent carbons, whose other atoms are O–(C)n–O with n ≥ 1.
 # Bridge carbons may carry alkyl substituents when the flag below is True.
 
-MAX_ALKYLENEDIOXY_BRIDGE_CARBONS = 3
 ALLOW_ALKYL_SUBSTITUENTS_ON_ALKYLENEDIOXY_BRIDGE = True
 
 
@@ -392,6 +391,8 @@ def _bridge_label(n_carbons: int, substituted: bool) -> str:
         return "ethylenedioxy"
     if n_carbons == 3:
         return "propylenedioxy"
+    if n_carbons == 4:
+        return "butylenedioxy"
     return "alkylenedioxy"
 
 
@@ -401,7 +402,11 @@ def _bridge_path(
     start: int,
     end: int,
 ) -> list[int] | None:
-    """Return the atoms of *fused_ring* between adjacent *start* and *end*."""
+    """Return the atoms of *fused_ring* between adjacent *start* and *end*.
+
+    The walk stops if it leaves the ring, branches, or would visit more
+    atoms than the ring contains, so it always terminates.
+    """
     ring_set = set(fused_ring)
     start_atom = mol.GetAtomWithIdx(start)
     step_candidates = [
@@ -413,9 +418,13 @@ def _bridge_path(
         return None
 
     path: list[int] = []
+    seen = {start, end}
     prev = start
     current = step_candidates[0]
     while current != end:
+        if current in seen:
+            return None
+        seen.add(current)
         path.append(current)
         next_atoms = [
             nbr.GetIdx()
@@ -426,7 +435,7 @@ def _bridge_path(
             return None
         prev = current
         current = next_atoms[0]
-        if len(path) > MAX_ALKYLENEDIOXY_BRIDGE_CARBONS + 2:
+        if len(path) > len(ring_set):
             return None
     return path
 
@@ -464,9 +473,9 @@ def find_alkylenedioxy_bridges(
     """Find alkylenedioxy bridges fused to *target_ring*.
 
     A bridge is a ring fused to the target benzene at two adjacent ring
-    carbons, whose remaining atoms are, in order, an oxygen, then 1–
-    MAX_ALKYLENEDIOXY_BRIDGE_CARBONS saturated non-aromatic carbons, then
-    an oxygen.  Bridge carbons may carry alkyl substituents when
+    carbons, whose remaining atoms are, in order, an oxygen, then one or
+    more saturated non-aromatic carbons, then an oxygen.  Bridge carbons
+    may carry alkyl substituents when
     ALLOW_ALKYL_SUBSTITUENTS_ON_ALKYLENEDIOXY_BRIDGE is True, but never
     heteroatoms.
 
@@ -496,7 +505,7 @@ def find_alkylenedioxy_bridges(
             continue
         if mol.GetAtomWithIdx(last).GetAtomicNum() != 8:
             continue
-        if not (1 <= len(carbons) <= MAX_ALKYLENEDIOXY_BRIDGE_CARBONS):
+        if len(carbons) < 1:
             continue
 
         substituted = False

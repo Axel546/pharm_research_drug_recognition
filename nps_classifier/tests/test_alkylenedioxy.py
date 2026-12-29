@@ -1,10 +1,10 @@
 """
 tests.test_alkylenedioxy — alkylenedioxy bridges beyond methylenedioxy.
 
-Ethylenedioxy, propylenedioxy, and alkyl-substituted bridges are
-qualifying alkylenedioxy substituents and must not be rejected as
-forbidden fused rings.  Other fused rings, including –S–CH2–O–, stay
-rejected.
+Ethylenedioxy, propylenedioxy, butylenedioxy, longer bridges, and
+alkyl-substituted bridges are qualifying alkylenedioxy substituents
+and must not be rejected as forbidden fused rings.  Other fused
+rings, including –S–CH2–O–, stay rejected.
 """
 
 import pytest
@@ -36,6 +36,11 @@ SHOULD_MATCH = [
         "CC(N)Cc1ccc2c(c1)OCCCO2",
         "propylenedioxy",
         id="3,4-propylenedioxyamphetamine",
+    ),
+    pytest.param(
+        "CC(N)Cc1ccc2c(c1)OCCCCO2",
+        "butylenedioxy",
+        id="3,4-butylenedioxyamphetamine",
     ),
     pytest.param(
         "CC(N)Cc1ccc2c(c1)OC(C)(C)O2",
