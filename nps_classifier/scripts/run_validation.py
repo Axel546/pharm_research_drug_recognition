@@ -4,11 +4,14 @@ Run the Table 1 and PiHKAL validation sets and write reports to results/.
 
 Usage:
     python scripts/run_validation.py
+    python scripts/run_validation.py --input <csv> --name <label>
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
+import hashlib
 import os
 import subprocess
 import sys
@@ -49,6 +52,10 @@ TABLE1 = [
 
 FUSED_RING_NUMBERS = {28, 29, 30, 31, 79, 80, 82, 83, 84, 86}
 
+ORIGINAL_POSITIVE = {"controlled", "contains_deuterium"}
+CURRENT_POSITIVE = {"covered", "contains_deuterium"}
+EXTERNAL_ALLOWED = {"covered", "not_covered", "unsure"}
+
 
 def git_commit() -> str:
     railway = os.environ.get("RAILWAY_GIT_COMMIT_SHA", "").strip()
@@ -70,13 +77,24 @@ def git_commit() -> str:
     return completed.stdout.strip() or "unknown"
 
 
-def header_lines() -> list[str]:
-    return [
+def header_lines(extra: list[str] | None = None) -> list[str]:
+    lines = [
         f"App version: {__version__}",
         f"Git commit: {git_commit()}",
         f"RDKit version: {rdkit.__version__}",
         f"Date: {date.today().isoformat()}",
     ]
+    if extra:
+        lines.extend(extra)
+    return lines
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def classify_row(smiles: str) -> dict:
@@ -92,6 +110,7 @@ def classify_row(smiles: str) -> dict:
             "warnings": "; ".join(warnings),
             "matched": False,
             "excluded": False,
+            "parsed": False,
         }
     r = next(x for x in results if x.class_name == "phenethylamines")
     if r.excluded:
@@ -109,6 +128,7 @@ def classify_row(smiles: str) -> dict:
         "warnings": "; ".join(warnings),
         "matched": r.matched and not r.excluded,
         "excluded": r.excluded,
+        "parsed": True,
     }
 
 
@@ -174,8 +194,70 @@ def write_table1(rows: list[dict]) -> None:
     write_text(RESULTS_DIR / "table1.md", md)
 
 
-def expected_positive(category: str) -> bool:
-    return category in {"controlled", "contains_deuterium"}
+def expected_positive_original(category: str) -> bool:
+    return category in ORIGINAL_POSITIVE
+
+
+def expected_positive_current(category: str) -> bool:
+    return category in CURRENT_POSITIVE
+
+
+def confusion_counts(rows: list[dict], expected_key: str, positive_fn) -> dict:
+    scored = [r for r in rows if r.get("_scored", True)]
+    tp = sum(1 for r in scored if positive_fn(r[expected_key]) and r["_matched"])
+    fn = sum(1 for r in scored if positive_fn(r[expected_key]) and not r["_matched"])
+    fp = sum(1 for r in scored if not positive_fn(r[expected_key]) and r["_matched"])
+    tn = sum(1 for r in scored if not positive_fn(r[expected_key]) and not r["_matched"])
+    sensitivity = tp / (tp + fn) if (tp + fn) else 0.0
+    specificity = tn / (tn + fp) if (tn + fp) else 0.0
+    return {
+        "tp": tp,
+        "fn": fn,
+        "fp": fp,
+        "tn": tn,
+        "sensitivity": sensitivity,
+        "specificity": specificity,
+    }
+
+
+def agreement_section(
+    title: str,
+    rows: list[dict],
+    expected_key: str,
+    positive_fn,
+    positive_label: str,
+    agrees_key: str,
+) -> list[str]:
+    counts = confusion_counts(rows, expected_key, positive_fn)
+    disagreements = [r for r in rows if r.get(agrees_key) == "no"]
+    lines = [
+        f"## {title}",
+        "",
+        f"Expected positive = {positive_label}. A Match is a predicted positive. Excluded does not count as Match.",
+        "",
+        "| | Predicted Match | Predicted not Match |",
+        "|---|---|---|",
+        f"| Expected positive | {counts['tp']} | {counts['fn']} |",
+        f"| Expected negative | {counts['fp']} | {counts['tn']} |",
+        "",
+        f"- Sensitivity: {counts['sensitivity']:.3f} ({counts['tp']}/{counts['tp'] + counts['fn']})",
+        f"- Specificity: {counts['specificity']:.3f} ({counts['tn']}/{counts['tn'] + counts['fp']})",
+        "",
+        "### Disagreements",
+        "",
+    ]
+    if not disagreements:
+        lines.append("None.")
+    else:
+        lines.append("| # | compound | expected | result | reasons |")
+        lines.append("|---|---|---|---|---|")
+        for r in disagreements:
+            number = r.get("number") or r.get("id") or ""
+            name = r.get("name") or r.get("compound") or ""
+            lines.append(
+                f"| {number} | {name} | {r[expected_key]} | {r['result']} | {r['reasons'] or '—'} |"
+            )
+    return lines
 
 
 def run_pihkal() -> list[dict]:
@@ -187,8 +269,8 @@ def run_pihkal() -> list[dict]:
     out = []
     for src in source_rows:
         classified = classify_row(src["smiles"])
-        expected_pos = expected_positive(src["expected_category"])
-        agrees = classified["matched"] is expected_pos
+        original_pos = expected_positive_original(src["expected_original"])
+        current_pos = expected_positive_current(src["expected_category"])
         out.append({
             **src,
             "result": classified["result"],
@@ -197,9 +279,14 @@ def run_pihkal() -> list[dict]:
             "closest_reference": classified["closest_reference"],
             "reasons": classified["reasons"],
             "warnings": classified["warnings"],
-            "agrees_with_expected": "yes" if agrees else "no",
+            "agrees_with_expected_original": (
+                "yes" if classified["matched"] is original_pos else "no"
+            ),
+            "agrees_with_expected_category": (
+                "yes" if classified["matched"] is current_pos else "no"
+            ),
             "_matched": classified["matched"],
-            "_expected_pos": expected_pos,
+            "_scored": True,
         })
     return out
 
@@ -207,9 +294,10 @@ def run_pihkal() -> list[dict]:
 def write_pihkal_csv(rows: list[dict]) -> None:
     fieldnames = [
         "number", "name", "description", "smiles", "smiles_table_s1",
-        "expected_category", "july_app_result", "note",
+        "expected_original", "expected_category", "july_app_result", "note",
         "result", "confidence", "similarity", "closest_reference",
-        "reasons", "warnings", "agrees_with_expected",
+        "reasons", "warnings",
+        "agrees_with_expected_original", "agrees_with_expected_category",
     ]
     path = RESULTS_DIR / "pihkal_179.csv"
     with path.open("w", newline="", encoding="utf-8") as handle:
@@ -226,21 +314,9 @@ def write_pihkal_summary(rows: list[dict], test_count: int) -> None:
     no_match_n = sum(1 for r in rows if r["result"] == "No match")
     excluded_n = sum(1 for r in rows if r["result"] == "Excluded")
 
-    tp = sum(1 for r in rows if r["_expected_pos"] and r["_matched"])
-    fn = sum(1 for r in rows if r["_expected_pos"] and not r["_matched"])
-    fp = sum(1 for r in rows if not r["_expected_pos"] and r["_matched"])
-    tn = sum(1 for r in rows if not r["_expected_pos"] and not r["_matched"])
-
-    sensitivity = tp / (tp + fn) if (tp + fn) else 0.0
-    specificity = tn / (tn + fp) if (tn + fp) else 0.0
-
-    disagreements = [r for r in rows if r["agrees_with_expected"] == "no"]
-
     july_changed = []
     for r in rows:
-        july = r["july_app_result"]
-        now = r["result"]
-        if july != now:
+        if r["july_app_result"] != r["result"]:
             july_changed.append(r)
 
     by_number = {int(r["number"]): r for r in rows}
@@ -257,34 +333,27 @@ def write_pihkal_summary(rows: list[dict], test_count: int) -> None:
         f"- Excluded: {excluded_n}",
         f"- Total: {len(rows)}",
         "",
-        "## Confusion matrix",
-        "",
-        "Expected positive = `controlled` or `contains_deuterium`. A Match is a predicted positive. Excluded does not count as Match.",
-        "",
-        "| | Predicted Match | Predicted not Match |",
-        "|---|---|---|",
-        f"| Expected positive | {tp} | {fn} |",
-        f"| Expected negative | {fp} | {tn} |",
-        "",
-        f"- Sensitivity: {sensitivity:.3f} ({tp}/{tp + fn})",
-        f"- Specificity: {specificity:.3f} ({tn}/{tn + fp})",
+    ])
+    lines.extend(agreement_section(
+        "Agreement with expected_original (submitted Table S1)",
+        rows,
+        "expected_original",
+        expected_positive_original,
+        "`controlled` or `contains_deuterium`",
+        "agrees_with_expected_original",
+    ))
+    lines.extend(["", ""])
+    lines.extend(agreement_section(
+        "Agreement with expected_category (current expert classification)",
+        rows,
+        "expected_category",
+        expected_positive_current,
+        "`covered` or `contains_deuterium`",
+        "agrees_with_expected_category",
+    ))
+    lines.extend([
         "",
         "This set was used during development, so these figures are **not** independent validation figures.",
-        "",
-        "## Disagreements",
-        "",
-    ])
-    if not disagreements:
-        lines.append("None.")
-    else:
-        lines.append("| # | compound | expected | result | reasons |")
-        lines.append("|---|---|---|---|---|")
-        for r in disagreements:
-            lines.append(
-                f"| {r['number']} | {r['name']} | {r['expected_category']} | {r['result']} | {r['reasons'] or '—'} |"
-            )
-
-    lines.extend([
         "",
         "## Before/after comparison with july_app_result",
         "",
@@ -303,7 +372,7 @@ def write_pihkal_summary(rows: list[dict], test_count: int) -> None:
 
     for number, label in ((110, "EDMA"), (120, "MEDA")):
         row = by_number[number]
-        ok = row["agrees_with_expected"] == "yes"
+        ok = row["agrees_with_expected_category"] == "yes"
         lines.append(
             f"- #{number} {label}: result={row['result']}, expected={row['expected_category']}, "
             f"{'agrees (should now agree)' if ok else 'DOES NOT AGREE'}"
@@ -312,7 +381,9 @@ def write_pihkal_summary(rows: list[dict], test_count: int) -> None:
     row = by_number[167]
     lines.append(
         f"- #167 4T-MMDA-2: result={row['result']}, expected={row['expected_category']}, "
-        f"agrees={row['agrees_with_expected']} (expected to disagree, pending the authors' decision). "
+        f"agrees={row['agrees_with_expected_category']}. "
+        f"Expert re-assessment: the –S–CH2–O– bridge is bivalent and not alkylenedioxy, "
+        f"so not covered by clause (l). Originally listed as controlled in Table S1. "
         f"Reasons: {row['reasons'] or '—'}"
     )
 
@@ -341,7 +412,6 @@ def pytest_count() -> int:
         capture_output=True,
         text=True,
     )
-    # Last non-empty line is typically "N tests collected"
     for line in reversed(completed.stdout.splitlines()):
         if "collected" in line:
             parts = line.strip().split()
@@ -350,8 +420,177 @@ def pytest_count() -> int:
     return 0
 
 
-def main() -> int:
+def load_external_rows(path: Path) -> list[dict]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None:
+            raise SystemExit("Input CSV has no header row.")
+        required = {"id", "name", "smiles", "expected"}
+        missing = required - set(reader.fieldnames)
+        if missing:
+            raise SystemExit(f"Input CSV is missing columns: {', '.join(sorted(missing))}")
+        rows = list(reader)
+
+    blank = [
+        row.get("id") or f"row {index}"
+        for index, row in enumerate(rows, start=2)
+        if not (row.get("expected") or "").strip()
+    ]
+    if blank:
+        raise SystemExit(
+            "Refusing to run: expected is blank for "
+            + ", ".join(blank)
+            + ". The expert classification must exist before the app is run."
+        )
+
+    unknown = sorted({
+        (row.get("expected") or "").strip()
+        for row in rows
+        if (row.get("expected") or "").strip() not in EXTERNAL_ALLOWED
+    })
+    if unknown:
+        raise SystemExit(
+            "Refusing to run: expected must be covered, not_covered, or unsure. "
+            f"Found: {', '.join(unknown)}"
+        )
+    return rows
+
+
+def run_external(path: Path, label: str, file_hash: str) -> list[dict]:
+    source_rows = load_external_rows(path)
+    out = []
+    for src in source_rows:
+        classified = classify_row(src["smiles"])
+        expected = src["expected"].strip()
+        unsure = expected == "unsure"
+        expected_pos = expected == "covered"
+        agrees = ""
+        if not unsure:
+            agrees = "yes" if classified["matched"] is expected_pos else "no"
+        out.append({
+            "id": src["id"],
+            "name": src["name"],
+            "smiles": src["smiles"],
+            "expected": expected,
+            "notes": src.get("notes", ""),
+            "result": classified["result"],
+            "confidence": classified["confidence"],
+            "similarity": f"{classified['similarity']:.3f}",
+            "closest_reference": classified["closest_reference"],
+            "reasons": classified["reasons"],
+            "warnings": classified["warnings"],
+            "agrees_with_expected": agrees,
+            "_matched": classified["matched"],
+            "_scored": not unsure,
+            "_parsed": classified["parsed"],
+        })
+    write_external_csv(out, label, file_hash)
+    write_external_summary(out, label, file_hash)
+    return out
+
+
+def write_external_csv(rows: list[dict], label: str, file_hash: str) -> None:
+    fieldnames = [
+        "id", "name", "smiles", "expected", "notes",
+        "result", "confidence", "similarity", "closest_reference",
+        "reasons", "warnings", "agrees_with_expected",
+    ]
+    path = RESULTS_DIR / f"{label}.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        for line in header_lines([f"Input SHA-256: {file_hash}"]):
+            handle.write(f"# {line}\n")
+        writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(row)
+
+
+def write_external_summary(rows: list[dict], label: str, file_hash: str) -> None:
+    match_n = sum(1 for r in rows if r["result"] == "Match")
+    no_match_n = sum(1 for r in rows if r["result"] == "No match")
+    excluded_n = sum(1 for r in rows if r["result"] == "Excluded")
+    unsure_rows = [r for r in rows if r["expected"] == "unsure"]
+    unparsed = [r for r in rows if not r["_parsed"]]
+
+    def expected_positive(category: str) -> bool:
+        return category == "covered"
+
+    lines = [f"# {label} validation summary", ""]
+    lines.extend(f"- {line}" for line in header_lines([f"Input SHA-256: {file_hash}"]))
+    lines.extend([
+        "",
+        "## Counts",
+        "",
+        f"- Match: {match_n}",
+        f"- No match: {no_match_n}",
+        f"- Excluded: {excluded_n}",
+        f"- Unsure (listed, not scored): {len(unsure_rows)}",
+        f"- Unparseable SMILES: {len(unparsed)}",
+        f"- Total: {len(rows)}",
+        "",
+    ])
+    lines.extend(agreement_section(
+        "Agreement with expected",
+        rows,
+        "expected",
+        expected_positive,
+        "`covered`",
+        "agrees_with_expected",
+    ))
+    lines.extend(["", "## Unsure rows", ""])
+    if not unsure_rows:
+        lines.append("None.")
+    else:
+        lines.append("| id | name | SMILES | result | notes |")
+        lines.append("|---|---|---|---|---|")
+        for r in unsure_rows:
+            lines.append(
+                f"| {r['id']} | {r['name']} | `{r['smiles']}` | {r['result']} | {r['notes'] or '—'} |"
+            )
+
+    lines.extend(["", "## Unparseable SMILES", ""])
+    if not unparsed:
+        lines.append("None.")
+    else:
+        lines.append("| id | name | SMILES |")
+        lines.append("|---|---|---|")
+        for r in unparsed:
+            lines.append(f"| {r['id']} | {r['name']} | `{r['smiles']}` |")
+
+    write_text(RESULTS_DIR / f"{label}_summary.md", lines)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run Table 1 and PiHKAL validation, or an external CSV set.",
+    )
+    parser.add_argument("--input", type=Path, help="External validation CSV")
+    parser.add_argument("--name", help="Label used for results/<label>.csv")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     RESULTS_DIR.mkdir(exist_ok=True)
+
+    if args.input or args.name:
+        if not args.input or not args.name:
+            print("Both --input and --name are required for external-set mode.", file=sys.stderr)
+            return 2
+        if not args.input.exists():
+            print(f"Missing input file: {args.input}", file=sys.stderr)
+            return 2
+        file_hash = sha256_file(args.input)
+        print(f"Input SHA-256: {file_hash}")
+        try:
+            run_external(args.input, args.name, file_hash)
+        except SystemExit as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        print(f"Wrote {RESULTS_DIR / (args.name + '.csv')}")
+        print(f"Wrote {RESULTS_DIR / (args.name + '_summary.md')}")
+        return 0
+
     table_rows = run_table1()
     write_table1(table_rows)
 
