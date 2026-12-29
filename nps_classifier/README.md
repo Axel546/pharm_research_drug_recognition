@@ -58,10 +58,12 @@ Matched molecules are scored against a reference panel of known phenethylamines 
 For matched (non-excluded) molecules, the tool identifies and classifies each substituent on the aromatic ring:
 
 - **Position** relative to the chain attachment (ortho / meta / para)
-- **Type** (halide, alkoxy, alkylenedioxy, alkyl, hydroxyl, nitro, cyano, trifluoromethyl, amino, alkylthio, arylthio, alkylsulfinyl, alkylselanyl, fused ring)
+- **Type** (halide, alkoxy, alkylenedioxy, alkyl, hydroxyl, nitro, cyano, trifluoromethyl, amino, alkylthio, arylthio, alkylsulfinyl, alkylselanyl, fused ring, and named non-qualifying groups)
 - **Qualifying status** — whether the substituent is one of the four types specified in the Act's generic clause (alkyl, alkoxy, alkylenedioxy, halide)
 
-Alkylenedioxy bridges include methylenedioxy, ethylenedioxy, propylenedioxy, and alkyl-substituted bridges. This analysis is used by the post-match checks below and can change the match verdict.
+Ring **alkyl** and **alkoxy** qualify only when the whole group is pure alkyl (CₙH₂ₙ₊₁), the same rule used for N-alkyl. Groups such as benzyl, allyl, 2-fluoroethyl, benzyloxy, allyloxy, 2-fluoroethoxy and cyclopropylmethoxy do not qualify. They are named as `arylalkyl`, `alkenyl`, `haloalkyl`, `arylalkoxy`, `alkenyloxy`, `haloalkoxy`, `cycloalkylalkoxy`, and similar labels.
+
+Alkylenedioxy bridges include methylenedioxy, ethylenedioxy, propylenedioxy, butylenedioxy, longer bridges, and alkyl-substituted bridges of any length. This analysis is used by the post-match checks below and can change the match verdict.
 
 ### 6. Post-match legislative checks
 
@@ -122,10 +124,12 @@ nps_classifier/
 │   ├── test_exclusions.py
 │   ├── test_input_checks.py
 │   ├── test_rejection_reasons.py
-│   └── test_named_substituents.py
+│   ├── test_named_substituents.py
+│   ├── test_legal.py
+│   └── test_run_validation.py
 ├── scripts/
 │   ├── test_shulgin.py        # Quick smoke test on a PiHKAL subset
-│   └── run_validation.py      # Table 1 and PiHKAL validation reports
+│   └── run_validation.py      # Table 1, PiHKAL, and external-set reports
 ├── requirements.txt
 ├── Dockerfile
 └── manage.py
@@ -196,7 +200,15 @@ python scripts/test_shulgin.py
 python scripts/run_validation.py
 ```
 
-`run_validation.py` writes reports to `results/` (also not committed).
+`run_validation.py` writes reports to `results/` (also not committed). It reports PiHKAL agreement twice: against `expected_original` (the submitted Table S1) and against `expected_category` (the current expert classification).
+
+An external set can be run with:
+
+```bash
+python scripts/run_validation.py --input <csv> --name <label>
+```
+
+The input CSV needs columns `id`, `name`, `smiles`, `expected` (`covered` / `not_covered` / `unsure`), and an optional `notes` column. The script refuses to run if any `expected` value is blank. It prints the SHA-256 of the input file and writes `results/<label>.csv` and `results/<label>_summary.md`.
 
 ### Use the engine as a Python library
 
@@ -252,7 +264,7 @@ The registry is designed so adding a new structural class (e.g. cathinones, tryp
 - **N,N-disubstituted amines:** The SMARTS patterns use `[NX3;H1,H2]` to match primary and secondary amines. Tertiary amines (e.g. N,N-diethyl variants) do not match, which may be a gap depending on legal interpretation.
 - **Single drug class:** Currently covers phenethylamines only. The architecture supports additional classes but they have not yet been implemented.
 - **Free-base input only:** Salts and protonated forms are not automatically converted. Enter the neutral free base.
-- **–S–CH2–O– bridges:** Compounds such as 4T-MMDA-2 are currently rejected as non-alkylenedioxy fused rings, pending an author decision.
+- **–S–CH2–O– bridges:** Compounds such as 4T-MMDA-2 are not covered by the clause. The –S–CH2–O– bridge is bivalent and is not alkylenedioxy, so the app rejects it.
 
 ---
 

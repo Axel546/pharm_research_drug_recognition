@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.2.0 — 2026-12-29
+
+### Changed
+
+- Ring alkyl and alkoxy groups now qualify only when they are pure alkyl (CₙH₂ₙ₊₁), the same rule already used for N-alkyl. Other groups are named and marked non-qualifying: aryloxy, arylalkoxy, haloalkoxy, alkenyloxy, alkynyloxy, cycloalkoxy, cycloalkylalkoxy, substituted alkoxy, aryl, arylalkyl, haloalkyl, alkenyl, alkynyl, cycloalkyl, cycloalkylalkyl, and substituted alkyl.
+- A ring atom is treated as a fused-ring junction only when it belongs to more than one ring. A separate cyclopropyl or phenyl substituent is no longer labelled “fused ring”.
+- Alkylenedioxy bridges of any length now qualify. A four-carbon bridge is labelled `butylenedioxy`; longer bridges stay `alkylenedioxy`. Bridge substituents must still be pure alkyl.
+- The statutory citation now names both the Act and the Regulations. Each result card shows “Definition evaluated:” followed by that citation.
+- `scripts/run_validation.py` reports PiHKAL agreement against both the submitted Table S1 classification and the current expert classification, and can run an external CSV set.
+
+### Notes
+
+- 4T-MMDA-2 is not covered by the clause. Its –S–CH₂–O– bridge is bivalent and is not alkylenedioxy. The app already rejected it; the classification logic is unchanged.
+- Table 1 and PiHKAL match verdicts are unchanged from v1.1.1. Substituent labels change for compounds whose ring groups are not pure alkyl or alkoxy.
+
 ## v1.1.1 — 2026-12-27
 
 ### Changed
