@@ -6,6 +6,10 @@ identifying their position (ortho/meta/para relative to the ethylamine
 chain) and chemical type, and flags whether each is a qualifying
 substituent under Ireland's Misuse of Drugs Act 1977 generic clause
 (alkyl, alkoxy, alkylenedioxy, or halide).
+
+Ring alkyl and alkoxy groups qualify only when they are pure alkyl
+(CₙH₂ₙ₊₁), the same rule used for N-alkyl. Other groups are named and
+marked non-qualifying.
 """
 
 from __future__ import annotations
@@ -53,18 +57,6 @@ SUBSTITUENT_PATTERNS: list[dict] = [
         "type": "halide",
         "smarts": "[c][I]",
         "detail": "iodine",
-        "qualifying": True,
-    },
-    {
-        "type": "alkoxy",
-        "smarts": "[c][OX2][CX4]",
-        "detail": "alkoxy",
-        "qualifying": True,
-    },
-    {
-        "type": "alkyl",
-        "smarts": "[c][CX4;!$(C~[!#6;!#1])]",
-        "detail": "alkyl",
         "qualifying": True,
     },
     {
@@ -133,6 +125,8 @@ for _pat in SUBSTITUENT_PATTERNS:
 
 _CHAIN_QUERY = Chem.MolFromSmarts("[c][CH2][CX4][NX3]")
 
+_HALOGENS = {9, 17, 35, 53}
+
 
 # ---------------------------------------------------------------------------
 # Chain attachment detection
@@ -181,20 +175,147 @@ def _is_fused_ring_junction(
     ring_atom_idx: int,
     target_ring: set[int],
 ) -> bool:
-    """Return True if *ring_atom_idx* is a junction with a fused ring.
+    """Return True if *ring_atom_idx* is a fusion junction.
 
-    A junction exists when a neighbour of the ring atom (that is NOT in
-    the target aromatic ring) is itself in another ring.  Alkylenedioxy
-    bridges are excluded because they are handled separately.
+    A ring atom is a junction only when it belongs to more than one
+    ring.  A separate cyclopropyl or phenyl substituent is not a fused
+    ring.  Alkylenedioxy bridges are handled separately and those
+    junction atoms are skipped before this function is called.
     """
-    atom = mol.GetAtomWithIdx(ring_atom_idx)
-    for nbr in atom.GetNeighbors():
-        nbr_idx = nbr.GetIdx()
-        if nbr_idx in target_ring:
+    del target_ring
+    return mol.GetRingInfo().NumAtomRings(ring_atom_idx) > 1
+
+
+def _substituent_atoms(mol: Chem.Mol, start_idx: int, stop_idx: int) -> set[int]:
+    """Return atoms reachable from *start_idx* without crossing *stop_idx*."""
+    atoms: set[int] = set()
+    visited = {stop_idx}
+    stack = [start_idx]
+    while stack:
+        idx = stack.pop()
+        if idx in visited:
             continue
-        if nbr.IsInRing():
-            return True
-    return False
+        visited.add(idx)
+        atoms.add(idx)
+        for nbr in mol.GetAtomWithIdx(idx).GetNeighbors():
+            nbr_idx = nbr.GetIdx()
+            if nbr_idx not in visited:
+                stack.append(nbr_idx)
+    return atoms
+
+
+def _group_features(mol: Chem.Mol, atoms: set[int]) -> dict[str, bool]:
+    """Structural features used to name a non-qualifying ring group."""
+    has_aromatic = False
+    has_halogen = False
+    has_alkene = False
+    has_alkyne = False
+    has_nonaromatic_ring = False
+    for idx in atoms:
+        atom = mol.GetAtomWithIdx(idx)
+        if atom.GetIsAromatic():
+            has_aromatic = True
+        if atom.GetAtomicNum() in _HALOGENS:
+            has_halogen = True
+        if atom.IsInRing() and not atom.GetIsAromatic():
+            has_nonaromatic_ring = True
+        for bond in atom.GetBonds():
+            begin = bond.GetBeginAtomIdx()
+            end = bond.GetEndAtomIdx()
+            if begin not in atoms or end not in atoms:
+                continue
+            begin_atom = mol.GetAtomWithIdx(begin)
+            end_atom = mol.GetAtomWithIdx(end)
+            if begin_atom.GetAtomicNum() != 6 or end_atom.GetAtomicNum() != 6:
+                continue
+            if bond.GetBondType() == Chem.BondType.DOUBLE:
+                has_alkene = True
+            elif bond.GetBondType() == Chem.BondType.TRIPLE:
+                has_alkyne = True
+    return {
+        "aromatic": has_aromatic,
+        "halogen": has_halogen,
+        "alkene": has_alkene,
+        "alkyne": has_alkyne,
+        "nonaromatic_ring": has_nonaromatic_ring,
+    }
+
+
+def _named_group(label: str) -> dict:
+    return {"type": label, "detail": label, "qualifying": False}
+
+
+def _classify_oxygen_group(
+    mol: Chem.Mol,
+    ring_atom_idx: int,
+    oxygen_idx: int,
+) -> dict:
+    """Classify a ring–O substituent as pure alkoxy or a named group."""
+    oxygen = mol.GetAtomWithIdx(oxygen_idx)
+    others = [
+        nbr for nbr in oxygen.GetNeighbors() if nbr.GetIdx() != ring_atom_idx
+    ]
+    if len(others) == 1 and others[0].GetAtomicNum() == 6:
+        carbon_idx = others[0].GetIdx()
+        _length, is_pure_alkyl = is_alkyl(mol, carbon_idx, oxygen_idx)
+        if is_pure_alkyl:
+            return {"type": "alkoxy", "detail": "alkoxy", "qualifying": True}
+
+    atoms = _substituent_atoms(mol, oxygen_idx, ring_atom_idx)
+    features = _group_features(mol, atoms)
+    aromatic_direct = any(nbr.GetIsAromatic() for nbr in others)
+    ring_direct = any(
+        nbr.IsInRing() and not nbr.GetIsAromatic() for nbr in others
+    )
+
+    if aromatic_direct:
+        return _named_group("aryloxy")
+    if features["aromatic"]:
+        return _named_group("arylalkoxy")
+    if features["halogen"]:
+        return _named_group("haloalkoxy")
+    if features["alkene"]:
+        return _named_group("alkenyloxy")
+    if features["alkyne"]:
+        return _named_group("alkynyloxy")
+    if features["nonaromatic_ring"]:
+        if ring_direct:
+            return _named_group("cycloalkoxy")
+        return _named_group("cycloalkylalkoxy")
+    return _named_group("substituted alkoxy")
+
+
+def _classify_carbon_group(
+    mol: Chem.Mol,
+    ring_atom_idx: int,
+    carbon_idx: int,
+) -> dict:
+    """Classify a ring–C substituent as pure alkyl or a named group."""
+    _length, is_pure_alkyl = is_alkyl(mol, carbon_idx, ring_atom_idx)
+    if is_pure_alkyl:
+        return {"type": "alkyl", "detail": "alkyl", "qualifying": True}
+
+    atoms = _substituent_atoms(mol, carbon_idx, ring_atom_idx)
+    features = _group_features(mol, atoms)
+    carbon = mol.GetAtomWithIdx(carbon_idx)
+    aromatic_direct = carbon.GetIsAromatic()
+    ring_direct = carbon.IsInRing() and not carbon.GetIsAromatic()
+
+    if aromatic_direct:
+        return _named_group("aryl")
+    if features["aromatic"]:
+        return _named_group("arylalkyl")
+    if features["halogen"]:
+        return _named_group("haloalkyl")
+    if features["alkene"]:
+        return _named_group("alkenyl")
+    if features["alkyne"]:
+        return _named_group("alkynyl")
+    if features["nonaromatic_ring"]:
+        if ring_direct:
+            return _named_group("cycloalkyl")
+        return _named_group("cycloalkylalkyl")
+    return _named_group("substituted alkyl")
 
 
 def classify_substituent(
@@ -204,14 +325,16 @@ def classify_substituent(
 ) -> dict:
     """Identify the substituent attached to the given aromatic carbon.
 
-    Runs each pattern in priority order and returns the first match.
-    Alkylenedioxy bridges are detected separately and those ring atoms
-    are skipped before this function is called.
+    Runs each named pattern in priority order and returns the first
+    match.  Alkylenedioxy bridges are detected separately and those ring
+    atoms are skipped before this function is called.
 
     If *target_ring* is provided, a fused-ring check runs before the
-    SMARTS scan: when the substituent neighbour is itself in a ring the
-    atom is classified as ``fused_ring`` (non-qualifying) rather than
-    being mis-classified as ``alkyl``.
+    SMARTS scan: a ring atom that belongs to more than one ring is
+    classified as ``fused_ring`` (non-qualifying).
+
+    Remaining oxygen and carbon attachments are classified with the
+    pure-alkyl rule.  Impure groups are named and marked non-qualifying.
     """
     # --- Fused-ring check (before SMARTS) ---
     if target_ring is not None and _is_fused_ring_junction(
@@ -227,6 +350,19 @@ def classify_substituent(
                     "detail": pat["detail"],
                     "qualifying": pat["qualifying"],
                 }
+
+    atom = mol.GetAtomWithIdx(ring_atom_idx)
+    for nbr in atom.GetNeighbors():
+        nbr_idx = nbr.GetIdx()
+        if target_ring is not None and nbr_idx in target_ring:
+            continue
+        if target_ring is None and nbr.GetIsAromatic() and nbr.GetAtomicNum() == 6:
+            continue
+        if nbr.GetAtomicNum() == 8:
+            return _classify_oxygen_group(mol, ring_atom_idx, nbr_idx)
+        if nbr.GetAtomicNum() == 6:
+            return _classify_carbon_group(mol, ring_atom_idx, nbr_idx)
+
     return {"type": "unknown", "detail": "unknown", "qualifying": False}
 
 
