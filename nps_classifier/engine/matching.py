@@ -22,6 +22,40 @@ from engine.validation import (
 )
 
 
+def mol_for_classification(mol: Chem.Mol) -> Chem.Mol:
+    """Return a copy in which every hydrogen isotope is an implicit H.
+
+    RDKit keeps [2H] and other hydrogen isotopes as explicit atoms.  Those
+    atoms would otherwise be treated as substituents, change ring-hydrogen
+    counts, alter exclusion SMILES, and add fingerprint bits.  Classification
+    therefore runs on this working copy.  Stereochemistry is preserved.
+    The original molecule is left unchanged for the deuterium advisory and
+    for drawing.
+    """
+    params = Chem.RemoveHsParameters()
+    params.removeIsotopes = True
+    return Chem.RemoveHs(Chem.Mol(mol), params)
+
+
+def _original_atom_indices(original: Chem.Mol, work: Chem.Mol) -> list[int]:
+    """Map working-copy atom indices back to *original* atom indices."""
+    if original.GetNumAtoms() == work.GetNumAtoms():
+        return list(range(original.GetNumAtoms()))
+
+    kept = [
+        atom.GetIdx()
+        for atom in original.GetAtoms()
+        if not (atom.GetAtomicNum() == 1 and atom.GetIsotope() != 0)
+    ]
+    if len(kept) != work.GetNumAtoms():
+        kept = [
+            atom.GetIdx()
+            for atom in original.GetAtoms()
+            if atom.GetAtomicNum() != 1
+        ]
+    return kept
+
+
 # ---------------------------------------------------------------------------
 # Exclusion checking
 # ---------------------------------------------------------------------------
@@ -275,7 +309,24 @@ def check_molecule(mol: Chem.Mol) -> list[MatchResult]:
     After building the results, similarity scores are computed via
     :func:`engine.scoring.enrich_results` using Morgan-fingerprint
     Tanimoto similarity against known reference molecules.
+
+    Hydrogen isotopes are converted to ordinary implicit hydrogens once,
+    before any classification step.  Highlighted atom indices are mapped
+    back to the original molecule so the drawn structure stays aligned.
     """
+    original = mol
+    mol = mol_for_classification(original)
+    index_map = _original_atom_indices(original, mol)
+
+    def _map_atoms(indices) -> list[int]:
+        mapped = []
+        for idx in indices:
+            if 0 <= idx < len(index_map):
+                mapped.append(index_map[idx])
+            else:
+                mapped.append(idx)
+        return sorted(set(mapped))
+
     results: list[MatchResult] = []
 
     for class_name in registry.get_all_classes():
@@ -293,7 +344,7 @@ def check_molecule(mol: Chem.Mol) -> list[MatchResult]:
                 matched_patterns=[h["name"] for h in hits],
                 excluded=True,
                 exclusion_reason=reason,
-                highlighted_atoms=sorted(all_atoms),
+                highlighted_atoms=_map_atoms(all_atoms),
             ))
         elif hits:
             all_atoms = {a for h in hits for a in h["matched_atoms"]}
@@ -301,7 +352,7 @@ def check_molecule(mol: Chem.Mol) -> list[MatchResult]:
                 class_name=class_name,
                 matched=True,
                 matched_patterns=[h["name"] for h in hits],
-                highlighted_atoms=sorted(all_atoms),
+                highlighted_atoms=_map_atoms(all_atoms),
             ))
         else:
             results.append(MatchResult(
